@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 2,
+  "id": "local.invalid",
+  "name": "清单示例",
+  "version": "1.0.0",
+  "description": "使用不受支持的清单版本。",
+  "permissions": []
+}

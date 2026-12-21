@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "local.unsupported",
+  "name": "后续组件示例",
+  "version": "1.0.0",
+  "description": "包含本版本尚未支持的字段。",
+  "permissions": [],
+  "profiles": [],
+  "themes": [],
+  "mcpServers": [],
+  "widgets": []
+}

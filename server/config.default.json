@@ -1,0 +1,85 @@
+{
+  "host": "127.0.0.1",
+  "port": 8093,
+  "route": "direct",
+  "remote": {
+    "baseUrl": "",
+    "model": "",
+    "apiKey": ""
+  },
+  "tools": {
+    "execFiles": true,
+    "execCommand": true,
+    "execLocal": false,
+    "execLocalGrants": false,
+    "execAutoOffline": true,
+    "execTrustedWorkspace": "",
+    "workspace": "",
+    "projectNotes": true,
+    "userInstructions": "",
+    "filesOnRemote": true,
+    "execOnRemote": true,
+    "sessionsOnRemote": false,
+    "web": true,
+    "webSearch": "off",
+    "archiveResults": true
+  },
+  "exec": {
+    "limits": {
+      "callsPerTurn": 30,
+      "commandsPerTurn": 10,
+      "commandMaxSeconds": 600,
+      "turnCommandSeconds": 1800
+    },
+    "wsl": { "distro": "Ubuntu-24.04", "wslExe": "C:\\Windows\\System32\\wsl.exe" },
+    "memoryDefaultMb": 4096,
+    "memoryMaxMb": 12288,
+    "importExclude": ["node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".tox", "target"],
+    "packageHosts": ["pypi.org", "files.pythonhosted.org", "registry.npmjs.org", "pypi.tuna.tsinghua.edu.cn", "registry.npmmirror.com"],
+    "packageFakeIp": true,
+    "packageIndex": "official",
+    "npmRegistry": "official",
+    "envMaxMb": 4096
+  },
+  "llama": {
+    "exe": "",
+    "host": "127.0.0.1",
+    "port": 8091,
+    "model": "",
+    "ctx": 65536,
+    "cpuMoe": 40,
+    "threads": 4,
+    "ngl": 99,
+    "cacheTypeK": "q8_0",
+    "cacheTypeV": "q8_0",
+    "cacheRamMiB": 2048,
+    "extraArgs": [],
+    "modelExe": {},
+    "modelCpuMoe": {},
+    "modelArgs": {},
+    "modelCommand": {}
+  },
+  "embed": {
+    "model": "",
+    "port": 8094,
+    "ctx": 8192,
+    "threads": 2,
+    "ngl": 99
+  },
+  "vision": {
+    "model": "",
+    "mmproj": "",
+    "port": 8095,
+    "ctx": 8192,
+    "threads": 4,
+    "ngl": 99,
+    "idleMinutes": 5,
+    "minFreeMiB": 2900,
+    "remote": {}
+  },
+  "modelsDir": "",
+  "logDir": "logs",
+  "dataDir": "data",
+  "logRingSize": 500,
+  "startTimeoutSec": 300
+}

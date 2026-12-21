@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "local.undeclared",
+  "name": "模板示例",
+  "version": "1.0.0",
+  "description": "模板包含未声明的参数。",
+  "permissions": ["commands:contribute"],
+  "commands": [
+    { "id": "outline", "title": "整理提纲", "template": "outline.txt", "arguments": [] }
+  ]
+}

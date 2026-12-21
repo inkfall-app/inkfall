@@ -1,0 +1,72 @@
+{
+  "name": "model-workbench-desktop",
+  "version": "0.4.0",
+  "private": true,
+  "type": "module",
+  "main": "main.mjs",
+  "description": "Inkfall 的 Electron 桌面外壳",
+  "author": "但许秋风知墨雨",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis",
+    "pack": "electron-builder --win dir"
+  },
+  "devDependencies": {
+    "electron": "^45.3.3",
+    "electron-builder": "^26.18.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron"
+    ]
+  },
+  "build": {
+    "appId": "local.modelworkbench",
+    "productName": "Inkfall",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "main.mjs",
+      "preload.cjs",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "../server",
+        "to": "server",
+        "filter": [
+          "**/*",
+          "!data/**",
+          "!logs/**",
+          "!tests/**",
+          "!extras/**",
+          "!**/__pycache__/**",
+          "!**/*.pyc",
+          "!config.local.json",
+          "!README.md"
+        ]
+      },
+      {
+        "from": "../web/dist",
+        "to": "web"
+      }
+    ],
+    "asar": true,
+    "beforeBuild": "./before-build.cjs",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Inkfall"
+    }
+  }
+}

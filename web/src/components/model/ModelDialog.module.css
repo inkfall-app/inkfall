@@ -1,0 +1,331 @@
+.dialog {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(640px, calc(100vw - 24px));
+  min-width: 0;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 32px);
+  max-height: calc(100dvh - 32px);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--dsw-font-family);
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.statusSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: var(--dsw-font-s-strong-14);
+}
+
+.statusDot {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--dsw-alias-label-tertiary);
+}
+
+.statusDot[data-state='running'] {
+  background-color: var(--dsw-static-green-500);
+}
+
+.statusDot[data-state='starting'],
+.statusDot[data-state='stopping'] {
+  background-color: var(--dsw-static-amber-400);
+  animation: modelPulse 1.6s var(--ds-ease-in-out) infinite;
+}
+
+.statusDot[data-state='external'] {
+  background-color: var(--dsw-static-blue-400);
+}
+
+.statusDot[data-state='error'] {
+  background-color: var(--dsw-alias-state-error-primary);
+}
+
+.vram {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.vramHeading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xs-13);
+}
+
+.progress {
+  height: 8px;
+  overflow: hidden;
+  border-radius: calc(var(--ds-control-height-xs) / 2);
+  background-color: var(--dsw-alias-bg-skeleton);
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background-color: var(--dsw-alias-brand-primary);
+}
+
+.processInfo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  margin: 0;
+  font: var(--dsw-font-xs-13);
+}
+
+.processInfo > div {
+  display: flex;
+  gap: 8px;
+}
+
+.processInfo dt {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.processInfo dd {
+  margin: 0;
+  color: var(--dsw-alias-label-primary);
+}
+
+.parameters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: calc(var(--ds-control-height-xs) / 2);
+}
+
+.legend {
+  padding: 0 6px;
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-s-strong-14);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field:first-of-type {
+  grid-column: 1 / -1;
+}
+
+.fieldLabel {
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-s-strong-14);
+}
+
+.select {
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.select > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.hint {
+  margin: 0;
+  color: var(--dsw-alias-label-secondary);
+  font: var(--dsw-font-xs-13);
+  overflow-wrap: anywhere;
+}
+
+.error {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font: var(--dsw-font-xs-13);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.loadError,
+.operations {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.operations:has(.actions:empty):not(:has(.error)) {
+  display: none;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.logs {
+  min-width: 0;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.logsSummary {
+  padding: 12px 0;
+  border-radius: calc(var(--ds-control-height-xs) / 4);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-s-strong-14);
+  cursor: pointer;
+}
+
+.logsSummary:focus-visible,
+.logsViewport:focus-visible {
+  outline: 2px solid var(--dsw-alias-button-primary-fill);
+  outline-offset: 2px;
+}
+
+.logsViewport {
+  box-sizing: border-box;
+  height: 220px;
+  padding: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  overflow-anchor: none;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: calc(var(--ds-control-height-xs) / 4);
+  background-color: var(--dsw-alias-markdown-code-block);
+  color: var(--dsw-alias-label-primary);
+  font: var(--dsw-font-markdown-code-block);
+}
+
+.logLine {
+  min-height: 1lh;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.logStderr,
+.logPlaceholder {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.logs > .error {
+  margin-top: 8px;
+}
+
+@keyframes modelPulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (max-width: 480px) {
+  .parameters {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px;
+  }
+
+  .logsViewport {
+    height: 180px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusDot {
+    animation: none;
+  }
+}
+
+.routeSection {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: calc(var(--ds-control-height-xs) / 2);
+}
+
+.routeChoices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.routeButton {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.routeButton:focus-visible {
+  outline: 2px solid var(--dsw-alias-button-primary-fill);
+  outline-offset: 2px;
+}
+
+.routeWarning {
+  margin: 0;
+  color: var(--dsw-alias-state-error-primary);
+  font: var(--dsw-font-xs-13);
+  overflow-wrap: anywhere;
+}
+
+.keyRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.keyInput {
+  flex: 1 1 200px;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 10px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  background-color: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-primary);
+  font-family: var(--ds-font-family-code);
+  font-size: 13px;
+  outline: none;
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}

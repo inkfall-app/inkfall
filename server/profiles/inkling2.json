@@ -1,0 +1,31 @@
+{
+  "id": "inkling2",
+  "match": ["inkling"],
+  "capabilities": {
+    "tools": true,
+    "thinking": true,
+    "vision": true,
+    "search": false,
+    "contextLength": 1048576
+  },
+  "thinking": {
+    "toggle": "chat_template_kwargs",
+    "output": "think-tags",
+    "history": "strip",
+    "tags": {
+      "open": "<|content_thinking|>",
+      "close": "<|end_message|>"
+    },
+    "kwargs": {
+      "on": { "reasoning_effort": "high" },
+      "off": { "reasoning_effort": "none" }
+    }
+  },
+  "request": {
+    "maxTokensDefault": 8192,
+    "thinkingBudget": 4096,
+    "reminder": "prefix-last-user"
+  },
+  "sampling": {},
+  "systemPreamble": "你是开源模型 Inkling-2-Mini，由用户在自己的电脑上用 llama.cpp 运行，通过名为「工作台」的网页与用户对话。用户消息开头的「【当前信息】」是工作台自动附上的日期、星期等，不是用户说的话。工具调用的结果是真实执行后返回的。不确定的事直接说不知道，不要编造。被问到身份时，说明你是通过工作台在本地运行的 Inkling-2-Mini；如果用户称你是其他模型，礼貌地澄清。"
+}

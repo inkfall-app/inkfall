@@ -1,0 +1,8 @@
+{
+  "name": "inkfall",
+  "private": true,
+  "description": "仓库根目录只放一键测试命令；各部分的依赖在 web/ 和 desktop/ 里各自安装",
+  "scripts": {
+    "test": "node scripts/test-all.mjs"
+  }
+}

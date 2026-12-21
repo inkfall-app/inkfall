@@ -1,0 +1,72 @@
+.card {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--dsw-alias-button-elevated-fill);
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.title {
+  font-size: 12px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.goal {
+  margin: 4px 0 2px;
+  font-weight: 600;
+}
+
+.steps {
+  margin: 0 0 4px;
+  padding-left: 20px;
+}
+
+.muted {
+  margin: 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.warn {
+  font-size: 12px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  margin-top: 8px;
+
+  & button {
+    padding: 2px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--dsw-alias-label-secondary);
+    font: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  & button:not(:disabled):hover {
+    background: var(--dsw-alias-interactive-bg-hover-accent);
+  }
+
+  & button:disabled {
+    cursor: default;
+    opacity: 0.55;
+  }
+
+  & .primary {
+    background: var(--dsw-alias-button-primary-fill);
+    color: var(--dsw-alias-label-primary-foreground);
+  }
+
+  & .primary:not(:disabled):hover {
+    background: var(--dsw-alias-button-primary-hover);
+  }
+}

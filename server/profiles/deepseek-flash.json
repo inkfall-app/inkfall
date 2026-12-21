@@ -1,0 +1,23 @@
+{
+  "id": "deepseek-flash",
+  "match": ["deepseek-flash"],
+  "capabilities": {
+    "tools": true,
+    "thinking": true,
+    "vision": true,
+    "search": false,
+    "contextLength": 1048576
+  },
+  "thinking": {
+    "toggle": "reasoning_effort",
+    "output": "native",
+    "history": "strip"
+  },
+  "request": {
+    "maxTokensDefault": 8192,
+    "thinkingBudget": 4096,
+    "reminder": "prefix-last-user"
+  },
+  "sampling": {},
+  "systemPreamble": "你是 DeepSeek 的 deepseek-flash，用户用自己的 API key 调用，通过名为「工作台」的网页与用户对话。工作台运行在用户自己的 Windows 电脑上。用户消息开头的「【当前信息】」是工作台自动附上的，不是用户说的话。工具调用的结果都是真实执行后返回的。不确定的事直接说不知道，不要编造。"
+}

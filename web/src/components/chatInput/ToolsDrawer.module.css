@@ -1,0 +1,177 @@
+.anchor {
+  display: inline-flex;
+}
+
+/* 从工具按钮往上拉出的抽屉，挂在 body 上用 fixed 定位 */
+.drawer {
+  position: fixed;
+  z-index: 900;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 16px;
+  background-color: var(--dsw-specific-menu);
+  box-shadow:
+    0 0 1px rgba(0, 0, 0, 0.2),
+    0 0 4px rgba(0, 0, 0, 0.02),
+    0 12px 32px rgba(0, 0, 0, 0.12);
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 20px;
+  animation: drawerIn 0.18s var(--ds-ease-in-out);
+}
+
+@keyframes drawerIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer {
+    animation: none;
+  }
+}
+
+.section {
+  padding: 4px 0;
+}
+
+.section + .section {
+  border-top: 1px solid var(--dsw-alias-border-l1);
+}
+
+.heading {
+  padding: 6px 10px 2px;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  cursor: pointer;
+
+  &:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+}
+
+.rowButton {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  text-align: start;
+
+  &:disabled {
+    cursor: default;
+  }
+
+  /* 右侧的「开启 / 放手中」不换行 */
+  & > .hint:last-child {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.notice {
+  margin: 4px 4px 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.error {
+  margin: 4px 10px;
+  font-size: 12px;
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.groups {
+  display: flex;
+  flex-direction: column;
+  padding: 2px 0;
+}
+
+.group {
+  border-radius: 10px;
+
+  & summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    cursor: pointer;
+    list-style: none;
+  }
+
+  & summary::-webkit-details-marker {
+    display: none;
+  }
+
+  & summary:hover {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  & p {
+    margin: 0 10px 6px;
+    font-size: 12px;
+    line-height: 18px;
+    color: var(--dsw-alias-label-secondary);
+  }
+}
+
+.count {
+  margin-left: auto;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.more {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 2px;
+  padding: 8px 10px;
+  border: none;
+  border-top: 1px solid var(--dsw-alias-border-l1);
+  border-radius: 0 0 10px 10px;
+  background: none;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  color: var(--dsw-alias-label-secondary);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}

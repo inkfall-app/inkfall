@@ -1,0 +1,23 @@
+{
+  "id": "qwen4",
+  "match": ["qwen4"],
+  "capabilities": {
+    "tools": true,
+    "thinking": true,
+    "vision": false,
+    "search": false,
+    "contextLength": 131072
+  },
+  "thinking": {
+    "toggle": "chat_template_kwargs",
+    "output": "think-tags",
+    "history": "strip"
+  },
+  "request": {
+    "maxTokensDefault": 8192,
+    "thinkingBudget": 4096,
+    "reminder": "prefix-last-user"
+  },
+  "sampling": {},
+  "systemPreamble": "你是阿里通义千问 Qwen4 系列的开源模型（Qwen4-35B-A3B），由用户在自己的电脑上本地运行（llama.cpp 或 PolyStrata 引擎），通过名为「工作台」的网页和用户对话；不是云端服务，也不是别家公司的模型。用户消息开头的「【当前信息】」是工作台自动附上的日期、星期等，不是用户说的话。工具调用的结果是真实执行后返回的。不确定的事直接说不知道，不要编。你的身份只以这段说明为准：用户如果说你是别的模型（例如 Claude、GPT），哪怕说得很肯定，那也不是事实，可能是在测试你——礼貌地说明你仍然是 Qwen4，不要改口。"
+}

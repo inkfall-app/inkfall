@@ -1,0 +1,69 @@
+/*
+ * 墨雨暖色：盖在 theme.css（来自 DeepSeek 设计变量）上面。
+ * 只换色阶的取值，不改别名的对应关系：
+ * - neutral-bluish 偏蓝的灰 → 暖灰（浅色是米白纸感，深色是暖炭灰）
+ * - blue 品牌蓝 → 墨色（浅色模式深墨、深色模式纸白），界面回到单色调
+ * 要回到原来的配色，去掉 main.tsx 里引入本文件的那一行即可。
+ */
+
+body {
+  --dsw-static-neutral-bluish-00: rgb(251, 250, 247);
+  --dsw-static-neutral-bluish-50: rgb(245, 243, 238);
+  --dsw-static-neutral-bluish-60: rgb(242, 240, 234);
+  --dsw-static-neutral-bluish-75: rgb(238, 235, 228);
+  --dsw-static-neutral-bluish-100: rgb(233, 230, 222);
+  --dsw-static-neutral-bluish-150: rgb(228, 224, 215);
+  --dsw-static-neutral-bluish-200: rgb(219, 215, 205);
+  --dsw-static-neutral-bluish-300: rgb(203, 198, 188);
+  --dsw-static-neutral-bluish-400: rgb(168, 163, 153);
+  --dsw-static-neutral-bluish-600: rgb(126, 121, 112);
+  --dsw-static-neutral-bluish-700: rgb(95, 91, 84);
+  --dsw-static-neutral-bluish-750: rgb(72, 69, 64);
+  --dsw-static-neutral-bluish-800: rgb(60, 58, 54);
+  --dsw-static-neutral-bluish-850: rgb(48, 46, 43);
+  --dsw-static-neutral-bluish-900: rgb(38, 37, 34);
+  --dsw-static-neutral-bluish-950: rgb(31, 30, 28);
+  --dsw-static-neutral-bluish-1000: rgb(28, 27, 25);
+
+  /* 品牌色：深墨。浅底上的选中、主按钮、气泡都用墨与纸的深浅 */
+  --dsw-static-blue-50: rgb(240, 237, 230);
+  --dsw-static-blue-100: rgb(232, 228, 219);
+  --dsw-static-blue-200: rgb(220, 215, 204);
+  --dsw-static-blue-300: rgb(190, 184, 172);
+  --dsw-static-blue-400: rgb(110, 105, 97);
+  --dsw-static-blue-450: rgb(62, 59, 55);
+  --dsw-static-blue-500: rgb(38, 36, 33);
+  --dsw-static-blue-600: rgb(64, 61, 56);
+  --dsw-static-blue-800: rgb(66, 63, 58);
+  --dsw-static-blue-900: rgb(52, 50, 46);
+}
+
+body[data-ds-dark-theme] {
+  --dsw-static-neutral-bluish-00: rgb(251, 250, 247);
+  --dsw-static-neutral-bluish-50: rgb(236, 233, 226);
+  --dsw-static-neutral-bluish-60: rgb(240, 238, 232);
+  --dsw-static-neutral-bluish-75: rgb(232, 229, 221);
+  --dsw-static-neutral-bluish-100: rgb(226, 222, 213);
+  --dsw-static-neutral-bluish-150: rgb(220, 216, 206);
+  --dsw-static-neutral-bluish-200: rgb(210, 205, 195);
+  --dsw-static-neutral-bluish-300: rgb(198, 193, 183);
+  --dsw-static-neutral-bluish-400: rgb(160, 155, 145);
+  --dsw-static-neutral-bluish-600: rgb(124, 119, 110);
+  --dsw-static-neutral-bluish-700: rgb(96, 92, 85);
+  --dsw-static-neutral-bluish-750: rgb(74, 71, 66);
+  --dsw-static-neutral-bluish-800: rgb(60, 58, 54);
+  --dsw-static-neutral-bluish-850: rgb(48, 46, 43);
+  --dsw-static-neutral-bluish-900: rgb(37, 36, 33);
+  --dsw-static-neutral-bluish-950: rgb(30, 29, 27);
+  --dsw-static-neutral-bluish-1000: rgb(24, 23, 21);
+
+  /* 品牌色：纸白。深底上的主按钮是浅色块，上面的字要用深色 */
+  --dsw-static-blue-300: rgb(120, 115, 106);
+  --dsw-static-blue-400: rgb(214, 209, 199);
+  --dsw-static-blue-450: rgb(232, 228, 219);
+  --dsw-static-blue-500: rgb(246, 244, 239);
+  --dsw-static-blue-600: rgb(110, 105, 97);
+  --dsw-static-blue-800: rgb(72, 69, 64);
+  --dsw-static-blue-900: rgb(58, 56, 52);
+  --dsw-alias-label-primary-foreground: var(--dsw-static-neutral-bluish-950);
+}

@@ -1,0 +1,125 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 4px 12px;
+  margin: -2px 0 6px;
+  padding: 0 12px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 复盘结果：一行摘要，明细点开 */
+.summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.label {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.label::after {
+  content: ' ·';
+}
+
+.toggle {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--dsw-alias-brand-text, var(--dsw-alias-label-secondary));
+  font: inherit;
+  cursor: pointer;
+}
+
+.toggle:hover,
+.toggle:focus-visible {
+  text-decoration: underline;
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  list-style: none;
+  border-radius: 12px;
+  background-color: var(--dsw-alias-button-elevated-fill);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+  animation: detailsIn 180ms ease-out;
+}
+
+.item {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.itemText {
+  flex: 1;
+  min-width: 0;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.item > :last-child {
+  flex-shrink: 0;
+}
+
+@keyframes detailsIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .details {
+    animation: none;
+  }
+}
+
+[data-power-saver] .details {
+  animation: none;
+}
+
+.learn {
+  padding: 0 8px;
+  border: 1px solid var(--dsw-alias-border-l2-darkmode-thin, rgba(0, 0, 0, 0.15));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--dsw-alias-label-secondary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.learn:hover:not(:disabled) {
+  color: var(--dsw-alias-label-primary);
+  border-color: var(--dsw-alias-brand-primary);
+}
+
+.learn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.error {
+  color: var(--dsw-alias-state-error-primary);
+}

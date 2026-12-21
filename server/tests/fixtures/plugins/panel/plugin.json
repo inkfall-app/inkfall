@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "id": "local.panel",
+  "name": "草稿面板",
+  "version": "1.0.0",
+  "description": "将示例文字插入工作台草稿。",
+  "permissions": ["panels:contribute"],
+  "panels": [{ "id": "draft", "title": "草稿示例", "entry": "panel/index.html" }]
+}

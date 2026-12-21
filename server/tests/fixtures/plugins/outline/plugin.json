@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "local.notes",
+  "name": "笔记助手",
+  "version": "1.0.0",
+  "description": "根据主题整理提纲。",
+  "permissions": ["commands:contribute"],
+  "commands": [
+    {
+      "id": "outline",
+      "title": "整理提纲",
+      "template": "prompts/outline.md",
+      "arguments": [
+        { "name": "topic", "label": "主题", "required": true },
+        { "name": "context", "label": "补充说明", "required": false }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+*.log
+.DS_Store
+server/config.local.json
+server/logs/
+server/data/
+desktop/release/
+__pycache__/
+*.pyc
+
+# 开源导出记录（scripts/export-oss.mjs 生成，只在导出目录里）
+.oss-export.json

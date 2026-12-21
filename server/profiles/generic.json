@@ -1,0 +1,23 @@
+{
+  "id": "generic",
+  "match": [],
+  "capabilities": {
+    "tools": false,
+    "thinking": false,
+    "vision": false,
+    "search": false,
+    "contextLength": 32768
+  },
+  "thinking": {
+    "toggle": "anthropic",
+    "output": "native",
+    "history": "strip"
+  },
+  "request": {
+    "maxTokensDefault": 4096,
+    "thinkingBudget": 2048,
+    "reminder": "prefix-last-user"
+  },
+  "sampling": {},
+  "systemPreamble": ""
+}

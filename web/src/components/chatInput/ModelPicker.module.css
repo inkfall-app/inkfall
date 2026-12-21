@@ -1,0 +1,298 @@
+.anchor {
+  display: inline-flex;
+  flex-shrink: 1;
+  min-width: 108px;
+  max-width: 220px;
+}
+
+/* 跟着外层缩：窗口窄时文字省略，不压到旁边的按钮上 */
+.chip {
+  min-width: 0;
+  max-width: 100%;
+  gap: 6px;
+}
+
+.statusDot {
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 8px;
+  height: 8px;
+  margin: 0 2px;
+  border-radius: 50%;
+}
+
+.statusDot[data-state='idle'] {
+  border: 1.5px solid currentColor;
+  opacity: 0.5;
+}
+
+.statusDot[data-state='loading'] {
+  background-color: #f2b24c;
+  animation: statusBreathe 1.4s ease-in-out infinite;
+}
+
+.statusDot[data-state='ready'] {
+  background-color: #3ecf8e;
+  box-shadow: 0 0 6px rgba(62, 207, 142, 0.55);
+}
+
+.statusFlash {
+  animation: statusReady 1.2s ease-out;
+}
+
+@keyframes statusBreathe {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.8);
+  }
+}
+
+@keyframes statusReady {
+  0% {
+    box-shadow: 0 0 0 0 rgba(62, 207, 142, 0.75);
+  }
+  100% {
+    box-shadow: 0 0 0 9px rgba(62, 207, 142, 0), 0 0 6px rgba(62, 207, 142, 0.55);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .statusDot,
+  .statusFlash {
+    animation: none;
+  }
+}
+
+[data-power-saver] .statusDot,
+[data-power-saver] .statusFlash {
+  animation: none;
+}
+
+.chipLabel {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.caret {
+  flex-shrink: 0;
+  width: 8px !important;
+  height: 8px !important;
+  opacity: 0.6;
+  transform: rotate(180deg);
+  transition: transform 0.15s ease;
+}
+
+.chipOpen .caret {
+  transform: rotate(0deg);
+}
+
+.chipOpen {
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+/* 弹出面板：向上展开，和菜单同一套底色和毛玻璃 */
+.panel {
+  position: fixed;
+  z-index: 900;
+  box-sizing: border-box;
+  width: 300px;
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  padding: 6px;
+  border-radius: 14px;
+  background-color: var(--dsw-specific-menu);
+  box-shadow:
+    0 0 1px rgba(0, 0, 0, 0.2),
+    0 12px 32px rgba(0, 0, 0, 0.14);
+  animation: rise 0.14s ease-out;
+}
+
+.contextMenu {
+  z-index: 901;
+  width: 240px;
+  max-height: calc(100vh - 16px);
+}
+
+.contextMenu .note {
+  padding-left: 10px;
+  overflow-wrap: anywhere;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+/* 玻璃主题下也用菜单底色：列表要能看清，不能透出后面的字 */
+body[data-glass] .panel[data-glass-surface] {
+  background: var(--dsw-specific-menu);
+}
+
+.busy {
+  cursor: progress;
+}
+
+.busy .item,
+.busy .confirm button {
+  pointer-events: none;
+  opacity: 0.6;
+}
+
+.busy .localItem {
+  pointer-events: auto;
+  cursor: progress;
+}
+
+.groupHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.groupMeta {
+  overflow: hidden;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 22px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover:not([aria-disabled='true']) {
+    background-color: var(--dsw-alias-interactive-bg-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--dsw-alias-brand-primary, currentColor);
+    outline-offset: -2px;
+  }
+
+  &[aria-disabled='true'] {
+    cursor: default;
+    opacity: 0.6;
+  }
+}
+
+.selected {
+  font-weight: 600;
+}
+
+/* 左边的小圆点：选中的是实心 */
+.dot {
+  flex-shrink: 0;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  border: 1.5px solid var(--dsw-alias-label-tertiary);
+}
+
+.dot[data-on] {
+  border-color: var(--dsw-alias-label-primary);
+  background-color: var(--dsw-alias-label-primary);
+}
+
+.name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meta {
+  flex-shrink: 0;
+  font-size: 12px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.link {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.note {
+  padding: 4px 10px 6px 27px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 2px 4px 6px 21px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.confirmActions {
+  display: inline-flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.ghost,
+.primary {
+  height: 26px;
+  padding: 0 12px;
+  border-radius: 13px;
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.ghost {
+  border: 1px solid var(--dsw-alias-border-l2);
+  background: transparent;
+  color: var(--dsw-alias-label-primary);
+}
+
+.primary {
+  border: 0;
+  background-color: var(--dsw-alias-label-primary);
+  color: var(--dsw-alias-label-primary-foreground);
+}
+
+.divider {
+  height: 1px;
+  margin: 6px 8px;
+  background-color: var(--dsw-alias-border-l2);
+}
+
+/* 外部接口组里「其它接口」的小标题 */
+.subHeader {
+  padding: 6px 10px 2px 27px;
+  font-size: 11.5px;
+  color: var(--dsw-alias-label-tertiary);
+}

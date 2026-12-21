@@ -1,0 +1,68 @@
+.drawer {
+  z-index: 12;
+  display: flex;
+  grid-area: 2 / 2;
+  flex-direction: column;
+  width: clamp(240px, 30vw, 400px);
+  min-width: 0;
+  border-inline-start: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+  color: var(--dsw-alias-label-primary);
+}
+
+.header {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 12px;
+  border-bottom: 2px solid var(--dsw-alias-border-l2);
+}
+
+.label {
+  padding: 8px 10px;
+  border-inline-start: 3px solid var(--dsw-alias-brand-primary);
+  background: var(--dsw-alias-bg-layer-2);
+  overflow-wrap: anywhere;
+}
+
+.selection {
+  grid-column: 1 / -1;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+  background: var(--dsw-alias-bg-layer-2);
+  color: inherit;
+  font: inherit;
+}
+
+.frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  border: 0;
+}
+
+/* 中等宽度：抽屉浮在对话上面，不去挤输入框（否则输入框工具栏的按钮会互相盖住） */
+@media (min-width: 768px) and (max-width: 1099px) {
+  .drawer {
+    position: absolute;
+    inset-block: 0;
+    inset-inline-end: 0;
+    grid-area: auto;
+    width: min(360px, 60vw);
+    box-shadow: -8px 0 24px rgb(0 0 0 / 18%);
+  }
+}
+
+@media not all and (min-width: 768px) {
+  .drawer {
+    position: absolute;
+    inset: 0;
+    grid-area: auto;
+    width: auto;
+    border-inline-start: 0;
+  }
+}

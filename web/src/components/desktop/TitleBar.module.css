@@ -1,0 +1,36 @@
+.bar {
+  position: fixed;
+  top: env(titlebar-area-y, 0);
+  left: env(titlebar-area-x, 0);
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  width: env(titlebar-area-width, 100%);
+  height: env(titlebar-area-height, 0);
+  padding-left: 14px;
+  color: var(--dsw-alias-label-secondary);
+  font-size: 12px;
+  line-height: 1;
+  user-select: none;
+  /* 整条都能拖着走窗口；双击最大化由系统处理 */
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+.icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--dsw-alias-label-primary);
+}
+
+.title {
+  /* 小字号用 Windows 自带的 Corbel Light 大写加宽字距，比斜体好认 */
+  font-family: 'Corbel Light', Corbel, var(--dsw-font-family-system);
+  font-weight: 300;
+  font-size: 12px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+}

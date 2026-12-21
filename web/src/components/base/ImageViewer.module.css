@@ -1,0 +1,75 @@
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 48px 32px 32px;
+  box-sizing: border-box;
+  background-color: rgba(8, 10, 16, 0.78);
+  backdrop-filter: blur(6px);
+  cursor: zoom-out;
+  animation: viewerFade 160ms ease-out;
+}
+
+.image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.45);
+  cursor: default;
+  animation: viewerZoom 200ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.close {
+  position: absolute;
+  top: 40px;
+  right: 20px;
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background-color: rgba(255, 255, 255, 0.14);
+  color: #fff;
+  font-size: 22px;
+  line-height: 36px;
+  cursor: pointer;
+
+  &:hover,
+  &:focus-visible {
+    background-color: rgba(255, 255, 255, 0.26);
+  }
+
+  &:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+}
+
+@keyframes viewerFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes viewerZoom {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backdrop,
+  .image {
+    animation: none;
+  }
+}
+
+[data-power-saver] .backdrop,
+[data-power-saver] .image {
+  animation: none;
+  backdrop-filter: none;
+}

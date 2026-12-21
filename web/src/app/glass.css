@@ -1,0 +1,117 @@
+/*
+ * 毛玻璃外观：有壁纸时（body[data-glass]）盖在原主题变量上面的一层。
+ * 没有壁纸时这里的规则都不生效，界面回到 theme.css 的纯色样式。
+ * 深浅色由壁纸决定（theme.ts），所以这里按 [data-ds-dark-theme] 分深浅两套。
+ * 滑块写入的变量：--glass-blur、--glass-alpha、--wallpaper-dim（见 theme.ts 的 applyAppearance）。
+ */
+
+body[data-glass] {
+  /* 面板底色的 RGB，透明度单独控制 */
+  /* 墨雨暖色：浅色是米白纸，深色是暖炭灰（下面深色那段） */
+  --glass-tint: 251, 249, 244;
+  --glass-a: calc(var(--glass-alpha, 0.42) + 0.1);
+  --glass-bg: rgba(var(--glass-tint), var(--glass-a));
+  /* 正文、输入框用更实的一档，保证长文和代码看得清 */
+  --glass-bg-strong: rgba(var(--glass-tint), calc(var(--glass-a) + 0.18));
+  --glass-bg-solid: rgba(var(--glass-tint), 0.9);
+  --glass-line: rgba(255, 255, 255, 0.85);
+  --glass-hair: rgba(60, 48, 30, 0.1);
+  --glass-highlight: inset 0 0 0 0 transparent;
+  --glass-shadow: 0 18px 50px rgba(60, 45, 25, 0.2);
+  --glass-filter: blur(var(--glass-blur, 26px)) saturate(120%);
+  --glass-radius: 22px;
+  --glass-gap: 14px;
+  --glass-ink: 30, 28, 25;
+
+  --dsw-alias-brand-primary: rgb(var(--glass-ink));
+  --dsw-alias-brand-primary-invert: rgb(var(--glass-ink));
+  --dsw-alias-brand-text: rgb(var(--glass-ink));
+  --dsw-alias-button-primary-fill: rgb(var(--glass-ink));
+  --dsw-alias-button-primary-hover: rgba(var(--glass-ink), 0.86);
+  --dsw-alias-label-primary-foreground: rgb(251, 250, 247);
+  --dsw-alias-label-primary: #1e1c19;
+  --dsw-alias-label-secondary: #46423b;
+  --dsw-alias-label-tertiary: #6b665d;
+  --dsw-alias-label-caption: #78726a;
+  --dsw-alias-label-dimmed: rgba(var(--glass-ink), 0.18);
+  --dsw-alias-border-l1: var(--glass-hair);
+  --dsw-alias-border-l2: rgba(var(--glass-ink), 0.14);
+  --dsw-alias-border-l2-darkmode-thin: var(--glass-hair);
+  --dsw-alias-border-l3: rgba(var(--glass-ink), 0.2);
+  --dsw-alias-bg-layer-2: var(--glass-bg-solid);
+  --dsw-alias-bg-layer-3: var(--glass-bg-solid);
+  --dsw-specific-menu: var(--glass-bg-solid);
+  --dsw-alias-interactive-bg-hover: rgba(var(--glass-ink), 0.06);
+  --dsw-alias-interactive-bg-active: rgba(var(--glass-ink), 0.1);
+  --dsw-alias-interactive-bg-hover-accent: rgba(var(--glass-ink), 0.14);
+  --dsw-alias-button-elevated-fill: rgba(255, 255, 255, 0.6);
+  --dsw-specific-selector: rgba(var(--glass-ink), 0.07);
+  --dsw-alias-button-ghost-active-fill: rgb(var(--glass-ink));
+  --dsw-alias-button-ghost-active-border: rgb(var(--glass-ink));
+  --dsw-alias-button-ghost-active-hover: rgba(var(--glass-ink), 0.86);
+  --dsw-specific-bubble: rgba(255, 255, 255, 0.82);
+  --dsw-specific-input-major: var(--glass-bg-strong);
+  --dsw-specific-sidebar-nav-item-active-accent: rgba(255, 255, 255, 0.85);
+  --dsw-specific-sidebar-nav-item-hover: rgba(255, 255, 255, 0.45);
+  --dsw-alias-markdown-code-block: rgba(255, 255, 255, 0.72);
+  --dsw-alias-markdown-code-block-banner: rgba(255, 255, 255, 0.86);
+  --dsw-alias-markdown-inline-code: rgba(var(--glass-ink), 0.08);
+  --scroll-color: rgba(var(--glass-ink), 0.25);
+}
+
+body[data-glass][data-ds-dark-theme] {
+  --glass-tint: 34, 32, 29;
+  --glass-a: var(--glass-alpha, 0.42);
+  --glass-bg-strong: rgba(var(--glass-tint), calc(var(--glass-a) + 0.16));
+  --glass-bg-solid: rgba(var(--glass-tint), 0.9);
+  --glass-line: rgba(255, 248, 235, 0.14);
+  --glass-hair: rgba(255, 248, 235, 0.1);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  --glass-shadow: 0 18px 50px rgba(10, 8, 5, 0.38);
+  --glass-filter: blur(var(--glass-blur, 26px)) saturate(120%);
+  --glass-ink: 242, 238, 230;
+
+  --dsw-alias-label-primary-foreground: #1e1c19;
+  --dsw-alias-label-primary: #f2eee6;
+  --dsw-alias-label-secondary: #ddd7cc;
+  --dsw-alias-label-tertiary: #b8b1a5;
+  --dsw-alias-label-caption: #a8a196;
+  --dsw-alias-label-dimmed: rgba(255, 255, 255, 0.28);
+  --dsw-alias-border-l2: rgba(255, 255, 255, 0.18);
+  --dsw-alias-border-l3: rgba(255, 255, 255, 0.26);
+  --dsw-alias-interactive-bg-hover: rgba(255, 255, 255, 0.1);
+  --dsw-alias-interactive-bg-active: rgba(255, 255, 255, 0.16);
+  --dsw-alias-interactive-bg-hover-accent: rgba(255, 255, 255, 0.2);
+  --dsw-alias-button-elevated-fill: rgba(255, 248, 235, 0.1);
+  --dsw-specific-selector: rgba(255, 248, 235, 0.12);
+  --dsw-alias-button-ghost-active-fill: rgba(255, 255, 255, 0.24);
+  --dsw-alias-button-ghost-active-border: rgba(255, 255, 255, 0.5);
+  --dsw-alias-button-ghost-active-hover: rgba(255, 255, 255, 0.3);
+  --dsw-specific-bubble: rgba(255, 255, 255, 0.22);
+  --dsw-specific-sidebar-nav-item-active-accent: rgba(255, 255, 255, 0.18);
+  --dsw-specific-sidebar-nav-item-hover: rgba(255, 255, 255, 0.1);
+  --dsw-alias-markdown-code-block: rgba(14, 12, 10, 0.5);
+  --dsw-alias-markdown-code-block-banner: rgba(14, 12, 10, 0.62);
+  --dsw-alias-markdown-inline-code: rgba(255, 255, 255, 0.14);
+  --scroll-color: rgba(255, 255, 255, 0.3);
+}
+
+/* 省电：不模糊、不动，面板接近不透明 */
+body[data-glass][data-power-saver] {
+  --glass-filter: none;
+  --glass-a: 0.92;
+  --glass-bg-strong: rgba(var(--glass-tint), 0.96);
+}
+
+/* 给各组件用的两档面板。写成工具类，组件的模块样式里用 composes 不方便跨文件，这里直接按属性挂。 */
+body[data-glass] [data-glass-surface] {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+  -webkit-backdrop-filter: var(--glass-filter);
+  backdrop-filter: var(--glass-filter);
+  box-shadow: var(--glass-shadow), var(--glass-highlight);
+}
+
+body[data-glass] [data-glass-surface='strong'] {
+  background: var(--glass-bg-strong);
+}

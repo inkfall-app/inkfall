@@ -1,0 +1,97 @@
+.find {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  gap: 3px 8px;
+  align-self: center;
+  width: min(var(--message-list-max-width), calc(100% - 32px));
+  box-sizing: border-box;
+  padding: 4px 8px;
+  margin: 4px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--dsw-alias-label-secondary);
+  border-bottom: 1px solid var(--dsw-alias-border-l2);
+  background: var(--dsw-alias-bg-base);
+
+  button {
+    min-width: 32px;
+    min-height: 32px;
+    padding-inline: 6px;
+    border: 0;
+    border-radius: 8px;
+    background: transparent;
+    font: inherit;
+    color: var(--dsw-alias-brand-text);
+    cursor: pointer;
+  }
+
+  button:disabled { color: inherit; cursor: default; }
+  button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); }
+  button:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover); }
+}
+
+[data-glass] .find {
+  background: var(--glass-bg-strong);
+  border-color: var(--glass-line);
+  border-radius: 10px;
+}
+
+.query {
+  min-width: 3em;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--dsw-alias-label-primary);
+}
+
+.column > [data-located] {
+  outline: 2px solid var(--dsw-alias-brand-primary);
+  outline-offset: 4px;
+  border-radius: 10px;
+}
+
+.column ::highlight(inkfall-match) {
+  color: var(--dsw-alias-brand-primary-invert);
+  background-color: var(--dsw-alias-brand-primary);
+}
+
+.container {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  scrollbar-gutter: stable both-edges;
+  scrollbar-color: var(--scroll-color) transparent;
+}
+
+.scroll {
+  display: contents;
+}
+
+@media not all and (min-width: 768px) {
+  .container {
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+
+  .scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scrollbar-color: var(--scroll-color) transparent;
+  }
+}
+
+.column {
+  width: calc(var(--message-list-max-width) - 2 * var(--message-list-padding-horizontal));
+  max-width: calc(100% - 40px);
+  margin: 0 auto;
+  padding-bottom: 24px;
+}

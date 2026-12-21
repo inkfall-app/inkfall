@@ -1,0 +1,95 @@
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px 18px;
+  flex-wrap: wrap;
+  margin: 6px 0;
+  padding: 2px 12px;
+  border-radius: 999px;
+  font-size: 11px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.label {
+  opacity: 0.8;
+}
+
+/* 上下文占用可点开：压缩对话、自动压缩开关 */
+.contextButton {
+  padding: 0 6px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.contextButton:hover {
+  background: var(--dsw-alias-button-elevated-fill);
+}
+
+.value {
+  color: var(--dsw-alias-label-secondary);
+}
+
+.meter {
+  position: relative;
+  width: 56px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--dsw-alias-button-elevated-fill);
+}
+
+.fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: 2px;
+  background: var(--dsw-alias-brand-primary);
+  transition: width 0.3s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill { transition: none; }
+}
+
+.warn {
+  background: var(--dsw-alias-state-error-primary);
+}
+
+.warnText {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.fallback {
+  width: 100%;
+  padding: 6px 0;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+  color: var(--dsw-alias-label-tertiary);
+  user-select: none;
+}
+
+/* 壁纸上：状态栏衬一层半透明底，原来那行提示语照旧不显示 */
+:global(body[data-glass]) .bar {
+  border: 1px solid var(--glass-line);
+  background: var(--glass-bg);
+}
+
+:global(body[data-glass]) .fallback {
+  visibility: hidden;
+  padding: 3px 0;
+}

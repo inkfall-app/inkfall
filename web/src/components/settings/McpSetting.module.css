@@ -1,0 +1,351 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  margin-top: 10px;
+  color: var(--dsw-alias-label-primary);
+  font-size: 14px;
+  line-height: 22px;
+  overflow-wrap: anywhere;
+}
+
+.section,
+.panel,
+.add {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.listHeader,
+.meta,
+.actions,
+.switchRow {
+  display: flex;
+  align-items: center;
+  gap: 6px 8px;
+}
+
+.listHeader,
+.meta,
+.actions {
+  flex-wrap: wrap;
+}
+
+.listHeader,
+.switchRow {
+  justify-content: space-between;
+}
+
+.heading {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+}
+
+.meta {
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--dsw-alias-label-secondary);
+}
+
+.meta .heading,
+.meta code {
+  color: var(--dsw-alias-label-primary);
+}
+
+.tag {
+  padding: 1px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 12px;
+  background-color: var(--dsw-alias-button-elevated-fill);
+}
+
+.hint,
+.error {
+  margin: 0;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.hint {
+  color: var(--dsw-alias-label-tertiary);
+}
+
+.error {
+  color: var(--dsw-alias-state-error-primary);
+}
+
+.list,
+.warnings {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card,
+.tool {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px 12px;
+}
+
+.card {
+  border-radius: 12px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.tool {
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+}
+
+.mono {
+  max-width: 100%;
+  margin: 0;
+  font:
+    12px/18px ui-monospace,
+    SFMono-Regular,
+    Menlo,
+    Consolas,
+    monospace;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.warnings {
+  padding: 8px;
+  border-inline-start: 3px solid var(--dsw-static-amber-600);
+  border-radius: 6px;
+  background-color: var(--dsw-static-amber-100);
+  color: var(--dsw-static-amber-900);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.warnings li {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 6px;
+}
+
+.warnings svg {
+  display: block;
+}
+
+.switchRow,
+.approvalSwitch {
+  font-size: 13px;
+}
+
+.approvalSwitch,
+.radio {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.actions > button {
+  max-width: 100%;
+  min-height: var(--ds-control-height-s);
+  height: auto;
+  padding-block: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.panel {
+  margin-block-start: 6px;
+  padding: 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 8px;
+}
+
+.log {
+  max-height: 200px;
+  overflow: auto;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 10px;
+  outline: none;
+  background-color: var(--dsw-alias-button-elevated-fill);
+  color: var(--dsw-alias-label-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 20px;
+
+  &:focus {
+    border-color: var(--dsw-alias-brand-primary);
+  }
+}
+
+textarea.input {
+  resize: vertical;
+}
+
+.link,
+.disclosure {
+  color: var(--dsw-alias-brand-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.link {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.description {
+  padding: 6px 8px;
+  border: 1px solid var(--dsw-alias-border-l2);
+  border-radius: 6px;
+}
+
+.descriptionText {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 20px;
+  white-space: pre-wrap;
+}
+
+.clamped {
+  max-height: 80px;
+  overflow: hidden;
+}
+
+.comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  align-items: start;
+}
+
+.add {
+  padding-block: 12px 4px;
+  border-block-start: 1px solid var(--dsw-alias-border-l2);
+}
+
+.transport {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.radio {
+  font-size: 13px;
+}
+
+.radio input {
+  margin: 0;
+  accent-color: var(--dsw-alias-brand-primary);
+}
+
+.preview {
+  margin: 0;
+}
+
+.preview dt {
+  color: var(--dsw-alias-label-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.preview dd {
+  margin: 2px 0 8px;
+}
+
+@media (max-width: 600px) {
+  .comparison {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* —— 12-17 改版：和外部接口 / 本地模型等页同一套样式（插件页也用这份） —— */
+
+h3.heading,
+.listHeader .heading {
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 18px;
+  letter-spacing: 0.12em;
+  color: var(--dsw-alias-label-tertiary);
+}
+
+h4.heading {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.card {
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 18px;
+}
+
+.tag {
+  padding: 0 8px;
+  border: none;
+  border-radius: 999px;
+  background-color: var(--dsw-alias-interactive-bg-hover-accent);
+  color: var(--dsw-alias-label-secondary);
+  font-size: 11.5px;
+  line-height: 18px;
+}
+
+.tool,
+.panel,
+.description {
+  border: none;
+  border-radius: 12px;
+  background-color: var(--dsw-alias-interactive-bg-hover);
+}
+
+.panel {
+  padding: 10px 12px;
+}
+
+.input {
+  border: none;
+  background-color: var(--dsw-alias-interactive-bg-hover-accent);
+
+  &:focus {
+    box-shadow: 0 0 0 2px var(--dsw-alias-border-l3);
+  }
+}
+
+.link,
+.disclosure {
+  color: var(--dsw-alias-label-secondary);
+
+  &:hover {
+    color: var(--dsw-alias-label-primary);
+  }
+}
+
+.hint {
+  line-height: 18px;
+}
