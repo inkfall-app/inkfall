@@ -19,7 +19,7 @@ Bring your own model to read a project, edit files and run commands. Review edit
 ## First run
 
 1. Get the Windows 10/11 x64 installer from [Releases](https://github.com/inkfall-app/inkfall/releases/latest). The v0.4.0 installer is unsigned. Run `Get-FileHash .\Inkfall-Setup-0.4.0.exe` in PowerShell and compare the SHA-256 with the release notes.
-2. Choose a model. **Local inference** needs [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`) and a folder of GGUF models. Keep `llama-fit-params.exe` and `llama-bench.exe` from the same release next to it for fit estimates and speed tests. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key.
+2. Choose a model. Inkfall works with multiple inference engines. You can use the built-in llama.cpp model manager or connect to Ollama, LM Studio, or other local and cloud services through an OpenAI-compatible API. **The built-in model manager** requires [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`) and a folder of GGUF models. Keep `llama-fit-params.exe` and `llama-bench.exe` from the same release next to it for fit estimates and speed tests. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key.
 3. Open a sample project and ask “How do I run this? Read the README and entry point first. Leave the files unchanged.” Once you’ve checked the answer, ask Inkfall to fill in the missing setup instructions.
 
 ## From reading a project to updating its README
