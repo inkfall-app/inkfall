@@ -225,6 +225,8 @@ export type CreateMessageRequest = {
     /** 上下文压缩的总结请求：后端不带工具、记忆、技能和插件钩子 */
     compact?: boolean
     localTask?: import('../chat/localTask.js').TaskPayload
+    /** 界面语言：回复下方的本轮操作摘要跟它走 */
+    locale?: 'zh-CN' | 'en-US'
   }
 }
 

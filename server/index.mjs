@@ -1103,7 +1103,7 @@ async function handleRequest(req, res, config) {
             }
             return matched.capabilities.tools
               ? runToolLoop(body, request, response, {
-                remote, profile: matched, toolset, approvals, boundary: meta.boundary
+                remote, profile: matched, toolset, approvals, boundary: meta.boundary, locale: meta.locale
               })
               : handleRemoteBody(filterToolHistory(body, toolset).body, request, response, {
                 remote, profile: matched, boundary: meta.boundary
@@ -1126,6 +1126,7 @@ async function handleRequest(req, res, config) {
               toolset,
               localTask: meta.localTask,
               localQuestion: meta.localQuestion,
+              locale: meta.locale,
               approvals,
               replyHooks,
               boundary: meta.boundary,

@@ -104,3 +104,36 @@ test('摘要放不下时，拒绝和失败排在前面，不会被截掉', () =>
   assert.equal(lines[0], 'secret.md 未写入：你拒绝了授权');
   assert.ok(lines.some((line) => /^另有 \d+ 项$/.test(line)));
 });
+
+test('英文界面：每类行都换成英文，原因表外的报错原样保留', () => {
+  const log = createOpsLog();
+  log.note(write('a.md'), '工具返回错误（详情已省略）', true, '父目录不存在');
+  log.note(write('a.md'), '已新建 a.md（+1 −0）', false);
+  log.note(edit('b.md'), '已修改 b.md（+2 −1）', false);
+  log.note(edit('c.md'), '内容未变化 c.md', false);
+  log.note(edit('d.md'), '审批超时', true);
+  log.note(write('e.md'), '操作已取消', true);
+  log.note(write('f.md'), '工具返回错误（详情已省略）', true, '路径超出工作区');
+  log.note(cmd('npm'), '已退出（退出码 0），120 ms\n改动 2 项\nsrc/x.js · 已导回修改\nsrc/y.js · 已新增', false);
+  log.note(cmd('python'), '已退出（退出码 1），80 ms', false);
+  log.note(cmd('node'), '运行超时，30000 ms', false);
+  log.note(cmd('git'), '用户拒绝', true);
+  assert.deepEqual(summarizeOps(log, ['run_command cargo build'], 'en-US'), [
+    'Created a.md (+1 −0) · succeeded on attempt 2',
+    'Modified b.md (+2 −1)',
+    'Unchanged c.md',
+    'd.md not modified: approval timed out, not run',
+    'e.md not written: cancelled',
+    'f.md not written: 路径超出工作区',
+    'Ran npm: exited (code 0), 2 changes · output not verified',
+    '　src/x.js · imported (modified)',
+    '　src/y.js · added',
+    'Ran python: exited (code 1)',
+    'Ran node: timed out',
+    'git did not run: you denied it',
+    'Auto-approved (hands-off): run_command cargo build',
+    'Use “Undo this turn’s changes” if you need to roll back.',
+  ]);
+  // 中文界面不受影响
+  assert.equal(summarizeOps(log, [], 'zh-CN')[0], '已新建 a.md（+1 −0） · 第 2 次尝试成功');
+});

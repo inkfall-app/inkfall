@@ -993,9 +993,17 @@ test('本地模型路由：有工具走 localTools（拿到改写后的请求）
   // 对话编号单独交给工具（搜聊天记录要排除它），改写后的请求里不再有扩展字段
   assert.equal(seen[0].meta.sessionId, 'session-1');
   assert.equal(seen[0].meta.readOnly, false);
+  // 没带界面语言时按中文
+  assert.equal(seen[0].meta.locale, 'zh-CN');
   // 常驻记忆拼在 system 末尾（在档案的自我介绍之后）
   assert.match(seen[0].body.system, /\n\n【常驻记忆】用户是学生$/);
   assert.equal(Object.hasOwn(seen[0].body, 'x_workbench'), false);
+
+  // 界面语言只认 en-US，别的值都按中文
+  await post(port, { ...request, x_workbench: { session: 'session-1', locale: 'en-US' } });
+  assert.equal(seen[1].meta.locale, 'en-US');
+  await post(port, { ...request, x_workbench: { session: 'session-1', locale: 'fr' } });
+  assert.equal(seen[2].meta.locale, 'zh-CN');
 
   withTools = false;
   const second = await post(port, request);

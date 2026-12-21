@@ -13,7 +13,7 @@ import {
   RemoteInputError
 } from '../remote.mjs';
 import { lateToolBlock, recallTool, toOpenAITools } from './registry.mjs';
-import { createOpsLog, OPS_ANNOTATION, summarizeOps } from './ops-summary.mjs';
+import { createOpsLog, OPS_ANNOTATION, opsTitle, summarizeOps } from './ops-summary.mjs';
 import { createBatchResultView, createRepeatGuard, MAX_CALLS_PER_TURN, prepareCalls, runBatch } from './loop-guard.mjs';
 import { filterToolHistory } from './history.mjs';
 import { createProfileThinkTagSplitter } from '../hooks/marker-adapter.mjs';
@@ -141,8 +141,8 @@ function withToolLimit(detail, after, send, title = '工作台 · 工具次数�
 }
 
 /** 本轮操作摘要（含放手模式自动批准的标注）：列在回复下方 */
-function withOpsSummary(ops, release, after, send) {
-  const lines = summarizeOps(ops, release);
+function withOpsSummary(ops, release, after, send, locale) {
+  const lines = summarizeOps(ops, release, locale);
   if (!lines) return after;
   return (emit = send) => {
     const items = [];
@@ -150,7 +150,7 @@ function withOpsSummary(ops, release, after, send) {
       if (event.type === 'workbench_plugin_annotations') items.push(...event.items);
       else emit(event);
     });
-    items.push({ pluginId: OPS_ANNOTATION, pluginName: '工作台 · 本轮操作', hookId: 'afterMessage', text: lines.join('\n') });
+    items.push({ pluginId: OPS_ANNOTATION, pluginName: opsTitle(locale), hookId: 'afterMessage', text: lines.join('\n') });
     emit({ type: 'workbench_plugin_annotations', items });
   };
 }
@@ -300,6 +300,8 @@ export async function runToolLoop(body, req, res, {
   replyHooks,
   boundary = createUntrustedBoundary(toolset.ctx.sessionId),
   approvals = null,
+  // 界面语言（x_workbench.locale）：只影响回复下方的本轮操作摘要
+  locale = 'zh-CN',
   onTurnEnd,
   openStream = openChatStream,
   complete = openChatCompletion
@@ -833,7 +835,7 @@ export async function runToolLoop(body, req, res, {
       : replyHooks?.showAfter;
     writer.finish(stopReason, withMeter(usage, meter),
       withOpsSummary(opsLog, releaseLog, withToolLimit(limitReached, withLocalStop(finishReason, after, send), send,
-        pausedByUser ? '工作台 · 已暂停' : undefined), send));
+        pausedByUser ? '工作台 · 已暂停' : undefined), send, locale));
     res.end();
     if (onTurnEnd) {
       try {

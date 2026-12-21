@@ -71,8 +71,9 @@ function lineOf({ tool, target, attempts }) {
   return { ok: false, text: `${target} 未${tool === 'edit_file' ? '修改' : '写入'}：${reasonOf(last)}` };
 }
 
-/** 返回摘要的各行；这一轮没有改动类操作时返回 null。release：放手模式自动批准的描述（describeApproval） */
-export function summarizeOps(log, release = []) {
+/** 返回摘要的各行；这一轮没有改动类操作时返回 null。release：放手模式自动批准的描述（describeApproval）；
+ * locale：界面语言，'en-US' 时整段换成英文（逐行按下面的对照表翻，表外的报错原文照留） */
+export function summarizeOps(log, release = [], locale = 'zh-CN') {
   if (!log.items.size && !release.length) return null;
   const left = new Set(release);
   const entries = [];
@@ -93,5 +94,65 @@ export function summarizeOps(log, release = []) {
   const shown = lines.slice(0, MAX_LINES);
   if (lines.length > MAX_LINES) shown.push(`另有 ${lines.length - MAX_LINES} 项`);
   if (changed || left.size) shown.push('需要时可用「撤销文件改动」撤回。');
-  return shown;
+  return locale === 'en-US' ? shown.map(toEnglish) : shown;
+}
+
+/** 摘要标题（回复下方那块的小标题） */
+export const opsTitle = (locale) => (locale === 'en-US' ? 'Inkfall · This turn' : '工作台 · 本轮操作');
+
+// ---------- 英文界面：中文摘要逐行换成英文 ----------
+const EN_REASONS = new Map([
+  ['你拒绝了授权', 'you denied it'], ['审批超时，没有执行', 'approval timed out, not run'], ['已取消', 'cancelled'],
+]);
+const EN_CHANGES = new Map([
+  ['已导回新增', 'imported (added)'], ['已导回修改', 'imported (modified)'], ['已导回新建目录', 'imported (new folder)'],
+  ['已新增', 'added'], ['已删除', 'deleted'], ['已修改', 'modified'], ['已新建目录', 'created folder'],
+  ['已删除目录（撤销不恢复目录）', 'deleted folder (undo does not restore folders)'],
+  ['导回审批超时', 'import approval timed out'], ['用户拒绝导回', 'you denied the import'], ['导回已取消', 'import cancelled'],
+  ['未导回（详情已省略）', 'not imported (details omitted)'],
+]);
+const EN_STATES = [
+  [/^已退出（退出码 (\d+)）/u, (m) => `exited (code ${m[1]})`],
+  [/^被信号终止（信号 (\d+)）/u, (m) => `killed by signal ${m[1]}`],
+  [/^被信号终止/u, () => 'killed by a signal'],
+  [/^运行超时/u, () => 'timed out'],
+  [/^内存超限/u, () => 'out of memory'],
+];
+const enReason = (reason) => EN_REASONS.get(reason) ?? reason;
+
+function enSuffix(rest) {
+  return rest
+    .replace(/ · 第 (\d+) 次尝试成功/u, ' · succeeded on attempt $1')
+    .replace(/ · 放手自动批准/u, ' · auto-approved (hands-off)');
+}
+
+function enState(state) {
+  for (const [re, fn] of EN_STATES) {
+    const m = re.exec(state);
+    if (m) return fn(m) + state.slice(m[0].length);
+  }
+  return state;
+}
+
+function toEnglish(line) {
+  let m;
+  if ((m = /^(已新建|已修改) (.+)（\+(\d+) −(\d+)）(.*)$/u.exec(line))) {
+    return `${m[1] === '已新建' ? 'Created' : 'Modified'} ${m[2]} (+${m[3]} −${m[4]})${enSuffix(m[5])}`;
+  }
+  if ((m = /^内容未变化 (.+?)((?: · .+)?)$/u.exec(line))) return `Unchanged ${m[1]}${enSuffix(m[2])}`;
+  if ((m = /^运行 (.+?)：(.+?)(，改动 (\d+) 项)?( · 产物未核验)?( · 放手自动批准)?$/u.exec(line))) {
+    return `Ran ${m[1]}: ${enState(m[2])}${m[3] ? `, ${m[4]} change${m[4] === '1' ? '' : 's'}` : ''}` +
+      `${m[5] ? ' · output not verified' : ''}${m[6] ? ' · auto-approved (hands-off)' : ''}`;
+  }
+  if ((m = /^(.+) 未(写入|修改)：(.+)$/u.exec(line))) return `${m[1]} not ${m[2] === '写入' ? 'written' : 'modified'}: ${enReason(m[3])}`;
+  if ((m = /^(.+) 未运行：(.+)$/u.exec(line))) return `${m[1]} did not run: ${enReason(m[2])}`;
+  if ((m = /^　其余 (\d+) 项见工具卡$/u.exec(line))) return `　${m[1]} more in the tool card`;
+  if ((m = /^　(.+) · (.+)$/u.exec(line))) {
+    const skip = /^跳过：/u.test(m[2]);
+    return `　${m[1]} · ${skip ? `skipped: ${m[2].slice(3)}` : EN_CHANGES.get(m[2]) ?? m[2]}`;
+  }
+  if ((m = /^放手自动批准：(.+)$/u.exec(line))) return `Auto-approved (hands-off): ${m[1]}`;
+  if ((m = /^另有 (\d+) 项$/u.exec(line))) return `${m[1]} more`;
+  if (line === '需要时可用「撤销文件改动」撤回。') return 'Use “Undo this turn’s changes” if you need to roll back.';
+  return line;
 }

@@ -773,6 +773,8 @@ async function receiveMessages(req, res, ctx, modeTurn) {
   const prompt = Array.isArray(content) && content.length === 1 && content[0]?.type === 'text' ? content[0].text : content;
   const meta = {
     sessionId, localTask, compact,
+    // 界面语言：只认 en-US，其余按中文（回复下方的本轮操作摘要跟它走）
+    locale: before?.x_workbench?.locale === 'en-US' ? 'en-US' : 'zh-CN',
     localQuestion: typeof prompt === 'string' && prompt.length <= 8192 ? prompt : undefined,
     modeSignal: modeTurn?.signal,
     execRemote,

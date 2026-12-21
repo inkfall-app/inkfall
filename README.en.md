@@ -4,13 +4,13 @@
 
 Bring a llama.cpp GGUF model or any OpenAI-compatible API. **[中文说明](README.md)**
 
-> Status: a personal project, used only on Windows 10/11 x64 so far. The UI is Chinese-first with an English translation; a few messages from the backend, such as the per-turn summary, are still Chinese only.
+> Status: a personal project, used only on Windows 10/11 x64 so far. The UI is Chinese-first with an English translation; some backend messages, such as error details, are still Chinese only.
 
 ![The model lists the folder and reads files before answering](assets/screenshots/en-chat.png)
 
-Before a file changes you see one line: which file, how many lines, and the first change. Approve once, for the whole workspace this session, or deny.
-
-![File-change approval card](assets/screenshots/en-approval.png)
+| Before a file changes you see one line: which file, how many lines, and the first change | After each turn: what actually changed, with one-click undo |
+|---|---|
+| ![File-change approval card](assets/screenshots/en-approval.png) | ![Turn summary and undo](assets/screenshots/en-done.png) |
 
 <sub>Screenshots use demo data and a fake OpenAI-compatible endpoint.</sub>
 

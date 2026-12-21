@@ -32,7 +32,7 @@ const UPSTREAM_DOWN = Symbol('upstream-down');
 let liveEvents = [];
 const liveTurn = () => liveEvents.find((e) => e.type === 'x_turn')?.turn;
 
-async function simulate(rounds, { extraTools = [], history = [], readOnly = false, contextLength, memories = [], llama, approvals } = {}) {
+async function simulate(rounds, { extraTools = [], history = [], readOnly = false, contextLength, memories = [], llama, approvals, locale } = {}) {
   const events = [], requests = [], logs = [], queries = [];
   liveEvents = events;
   const store = {
@@ -60,7 +60,7 @@ async function simulate(rounds, { extraTools = [], history = [], readOnly = fals
     return { ok: true, chunks };
   };
   await runToolLoop({ messages: [...history, { role: 'user', content: '测试' }] }, new EventEmitter(), response, {
-    remote: { model: 'fixture', baseUrl: '' }, profile, toolset, openStream, contextLength, approvals,
+    remote: { model: 'fixture', baseUrl: '' }, profile, toolset, openStream, contextLength, approvals, locale,
     onTurnEnd(turn) { stats = turn.stats; review = turn.messages; }
   });
   assert.ok(response.writableEnded);
@@ -610,6 +610,15 @@ test('拒绝写入后模型仍说已创建：摘要按回执写未写入，回�
   assert.match(f.text, /已创建 result\.txt/);
   assert.equal(opsNote(f).pluginName, '工作台 · 本轮操作');
   assert.equal(opsNote(f).text, 'result.txt 未写入：你拒绝了授权');
+});
+
+test('界面是英文时，本轮操作摘要和标题都用英文', async () => {
+  const f = await simulate([batch([writeCall('a.md', 'w1'), writeCall('b.md', 'w2')]), say('done')],
+    { locale: 'en-US', extraTools: [fakeWrite([{ content: '已新建 a.md（+1 −0）' }, { content: '用户拒绝', isError: true }])] });
+  assert.equal(opsNote(f).pluginName, 'Inkfall · This turn');
+  assert.deepEqual(opsNote(f).text.split('\n'), [
+    'Created a.md (+1 −0)', 'b.md not written: you denied it', 'Use “Undo this turn’s changes” if you need to roll back.'
+  ]);
 });
 
 test('先失败后成功、两个目标只成一个：分别写清楚', async () => {

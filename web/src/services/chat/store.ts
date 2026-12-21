@@ -1359,6 +1359,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
               title: titleRequests.has(controller),
               // 当前对话编号：后端「搜聊天记录」工具据此排除正在进行的这个对话
               session: sessionId,
+              locale: useSettings.getState().locale,
               ...(localTask ? { localTask } : {}),
             },
           },
