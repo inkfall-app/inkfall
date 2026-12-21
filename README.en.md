@@ -1,10 +1,28 @@
-# Inkfall
+<p align="center">
+  <img src="desktop/build/icon.png" width="88" alt="Inkfall">
+</p>
+<h1 align="center">Inkfall</h1>
+<p align="center"><strong>A local-first AI agent for Windows</strong><br>
+Bring your own model to read a project, edit files and run commands. Review edits before they land and check the results afterward.</p>
 
-**A local-first personal agent harness for Windows. You pick the model; Inkfall handles tools, memory, approvals and guard rails.**
+<p align="center">
+  <a href="https://github.com/inkfall-app/inkfall/releases/latest"><img src="https://img.shields.io/github/v/release/inkfall-app/inkfall?label=Windows%20x64&amp;color=996536" alt="Latest release"></a>
+  <a href="https://github.com/inkfall-app/inkfall/actions/workflows/test.yml"><img src="https://github.com/inkfall-app/inkfall/actions/workflows/test.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52675c" alt="MIT"></a>
+</p>
+<p align="center">
+  <strong><a href="https://github.com/inkfall-app/inkfall/releases/latest">Download for Windows</a></strong> &nbsp; · &nbsp;
+  <a href="README.md">简体中文</a> &nbsp; · &nbsp;
+  <a href="https://github.com/inkfall-app/inkfall/issues">Report an issue</a>
+</p>
 
-Bring a llama.cpp GGUF model or any OpenAI-compatible API. **[中文说明](README.md)**
+## First run
 
-> Status: a personal project, used only on Windows 10/11 x64 so far. The UI is Chinese-first with an English translation; some backend messages, such as error details, are still Chinese only.
+1. Get the Windows 10/11 x64 installer from [Releases](https://github.com/inkfall-app/inkfall/releases/latest). The v0.4.0 installer is unsigned. Run `Get-FileHash .\Inkfall-Setup-0.4.0.exe` in PowerShell and compare the SHA-256 with the release notes.
+2. Choose a model. **Local inference** needs [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`) and a folder of GGUF models. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key.
+3. Open a sample project and ask “How do I run this? Read the README and entry point first. Leave the files unchanged.” Once you’ve checked the answer, ask Inkfall to fill in the missing setup instructions.
+
+## From reading a project to updating its README
 
 ![The model lists the folder and reads files before answering](assets/screenshots/en-chat.png)
 
@@ -12,11 +30,25 @@ Bring a llama.cpp GGUF model or any OpenAI-compatible API. **[中文说明](READ
 |---|---|
 | ![File-change approval card](assets/screenshots/en-approval.png) | ![Turn summary and undo](assets/screenshots/en-done.png) |
 
-<sub>Screenshots use demo data and a fake OpenAI-compatible endpoint.</sub>
+<sub>Demo project with simulated API responses. Screenshots show the main branch. Wording may differ in the released app.</sub>
 
-## What it does
+## Models and workspaces
 
-The model does the thinking; Inkfall does everything around it:
+| Task | How Inkfall helps |
+| --- | --- |
+| Fit a model to your GPU | Estimate VRAM use, see how many MoE expert layers to keep in system memory and track actual generation speed. |
+| Review local work with a cloud model | In supervisor mode, a cloud model plans and reviews while a local model executes. |
+| Verify what changed | The turn summary uses tool results to show completed, rejected and failed operations. You can undo supported file edits. |
+| Repeat a workflow | Save recurring steps, load skills on demand and undo merges of similar memories. |
+
+## Data and permissions
+
+- With the bundled backend, the desktop app stores chats, settings and memories in the `data` folder under the app’s user data directory. Cloud providers receive the conversation and file content included in requests. Supervisor mode also uses a cloud model.
+- The default command mode requires WSL2 (Ubuntu). Commands run in a workspace copy. New and modified files need approval before import. Some offline commands can run automatically. Trusted mode executes commands directly on your machine.
+- Hands-off mode can approve writes and commands for the current chat. Keep manual approvals enabled for unfamiliar projects. Some backend messages are still in Chinese.
+
+<details>
+<summary>Explore all features</summary>
 
 - **Local models**: starts and stops llama.cpp's `llama-server`. The settings page estimates whether each model fits your GPU and how to place it, using the same algorithm as `llama-server --fit` (for MoE models it suggests how many expert layers to keep in RAM). It records real generation speed while running, and can run `llama-bench` on demand.
 - **Remote APIs**: connect several OpenAI-compatible services at once (DeepSeek, OpenAI, OpenRouter, SiliconFlow, Qwen/DashScope, Kimi, Zhipu GLM, Ollama, LM Studio or a custom URL) and switch between them from the model menu in the input box. When the balance runs out, the error links straight to that provider's top-up page (built in for official providers, detected for one-api / new-api relays, or set by you).
@@ -36,26 +68,18 @@ The model does the thinking; Inkfall does everything around it:
 
 > How well the guard rails work depends heavily on the model; results may differ with another model.
 
-## Requirements
+</details>
+
+## Run from source
 
 | Required | Notes |
 |---|---|
 | Windows 10/11 x64 | Other systems untested |
 | Node.js ≥ 22.13 | The backend uses the built-in `node:sqlite` |
 | pnpm (`corepack enable`) | Only for building the frontend |
-| llama.cpp's `llama-server.exe` | Only for local models; download it yourself. Newer is better, new models often need a recent build |
-| GGUF model files | In one folder |
-
-| Optional | For |
-|---|---|
-| WSL2 (Ubuntu) | Running commands in an isolated copy |
-| `llama-fit-params.exe`, `llama-bench.exe` next to `llama-server.exe` | Fit estimates and speed tests for local models |
-| An API key for a remote service | When not running a local model, or for supervisor mode |
-
-## Getting started
 
 ```powershell
-git clone <repository-url> inkfall
+git clone https://github.com/inkfall-app/inkfall.git inkfall
 cd inkfall\web
 corepack pnpm install
 node build-local.mjs        # output goes to web\dist
@@ -65,7 +89,7 @@ node server\index.mjs       # open http://127.0.0.1:8093
 
 The first run walks you through choosing the inference engine (`llama-server.exe`) and the model folder, or connecting a remote API. Everything can be changed later in Settings.
 
-Data (chats, settings, memories, keys) lives in `server\data\` by default and is never committed. To keep it elsewhere, set `WORKBENCH_DATA_DIR` before starting.
+Data (chats, settings, memories, keys) lives in `server\data\` by default and is ignored by Git by default. To keep it elsewhere, set `WORKBENCH_DATA_DIR` before starting.
 
 **Working on the frontend**: in another terminal run `cd web; node dev-local.mjs` and open http://localhost:8092 (hot reload; requests are forwarded to the backend on 8093).
 
@@ -73,7 +97,7 @@ Data (chats, settings, memories, keys) lives in `server\data\` by default and is
 
 Ports: 8091 llama-server, 8092 frontend dev server, 8093 backend.
 
-## Layout
+## Project layout
 
 ```
 server/   Node backend: model processes, API forwarding, tool loop, MCP, memory, skills (no third-party dependencies; see server/README.md)
@@ -98,6 +122,6 @@ Type check and lint:
 cd web; corepack pnpm run type; corepack pnpm run lint
 ```
 
-## License
+## License and credits
 
 MIT, see [`LICENSE`](LICENSE). The frontend started from deepseek-ai/chat-demo (MIT), the skills part follows NousResearch/hermes-agent (MIT), and the fonts are OFL; see [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md). Inkfall is not affiliated with DeepSeek or Nous Research.

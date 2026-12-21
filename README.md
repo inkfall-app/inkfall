@@ -1,10 +1,28 @@
-# Inkfall（墨雨）
+<p align="center">
+  <img src="desktop/build/icon.png" width="88" alt="Inkfall">
+</p>
+<h1 align="center">Inkfall 墨雨</h1>
+<p align="center"><strong>Windows 上的本地优先 AI 助手</strong><br>
+用自己的模型读项目、改文件、跑命令。动手前看改动，完成后逐项核对。</p>
 
-**本地优先的个人 agent 外壳。模型你自己选，工具、记忆、审批和防护由它来管。**
+<p align="center">
+  <a href="https://github.com/inkfall-app/inkfall/releases/latest"><img src="https://img.shields.io/github/v/release/inkfall-app/inkfall?label=Windows%20x64&amp;color=996536" alt="最新版本"></a>
+  <a href="https://github.com/inkfall-app/inkfall/actions/workflows/test.yml"><img src="https://github.com/inkfall-app/inkfall/actions/workflows/test.yml/badge.svg?branch=main" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52675c" alt="MIT"></a>
+</p>
+<p align="center">
+  <strong><a href="https://github.com/inkfall-app/inkfall/releases/latest">下载 Windows 版</a></strong> &nbsp; · &nbsp;
+  <a href="README.en.md">English</a> &nbsp; · &nbsp;
+  <a href="https://github.com/inkfall-app/inkfall/issues">反馈问题</a>
+</p>
 
-*A local-first personal agent harness for Windows. Bring your own model (llama.cpp GGUF or any OpenAI-compatible API); Inkfall handles tools, memory, approvals and guard rails.* **[English README](README.en.md)**
+## 第一次使用
 
-> 状态：个人项目，目前只在 Windows 10/11 x64 上用过。界面以中文为主，有英文翻译。
+1. 从[发布页](https://github.com/inkfall-app/inkfall/releases/latest)下载 Windows 10/11 x64 安装包。v0.4.0 未签名，可用 PowerShell 的 `Get-FileHash .\Inkfall-Setup-0.4.0.exe` 对照发布页的 SHA-256。
+2. 选择模型。**本地运行**需要 [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) 的 `llama-server.exe` 和 GGUF 模型目录。**使用云端**只需配置兼容 OpenAI 的接口和密钥。
+3. 选一个示例项目，试着问「这个项目怎么启动？先读 README 和入口文件，暂时不要修改。」确认回答后，再让它补全安装步骤。
+
+## 从读懂项目到改好文档
 
 ![模型先列目录、读文件，再回答](assets/screenshots/chat.png)
 
@@ -12,11 +30,25 @@
 |---|---|
 | ![改文件的确认卡片](assets/screenshots/approval.png) | ![本轮操作摘要和撤销](assets/screenshots/done.png) |
 
-<sub>截图用的是演示数据和一个假的 OpenAI 兼容接口。</sub>
+<sub>演示使用示例项目和模拟 API 响应。截图来自主分支，已发布版本的界面文字可能略有不同。</sub>
 
-## 它做什么
+## 模型与工作区
 
-模型负责思考，Inkfall 负责模型以外的一切：
+| 你想做什么 | Inkfall 如何处理 |
+| --- | --- |
+| 判断模型能不能放进显存 | 根据显卡估算模型占用，为 MoE 模型建议放入内存的专家层数，并记录实际生成速度。 |
+| 用云端模型复核本地工作 | 主管模式让云端模型规划和复核，本地模型执行。 |
+| 确认文件到底改了什么 | 操作摘要来自工具返回的结果，列出成功、拒绝和失败的操作，支持撤销文件改动。 |
+| 复用常做的工作 | 保存固定步骤，按需加载技能。长期记忆写入前会查重，合并后可以撤销。 |
+
+## 数据与权限
+
+- 桌面版使用内置后端时，聊天、设置和记忆默认保存在应用用户目录的 `data` 下。使用云端模型时，请求中的对话和相关文件内容会发给所选服务商。主管模式也会调用云端模型。
+- 默认命令模式需要 WSL2（Ubuntu）。命令在工作区副本里运行，新增和修改的文件经批准后才导回。部分断网命令可自动执行。信任模式会直接在本机运行命令。
+- 放手模式可自动批准本次对话的写入和命令。处理陌生项目时，建议保留逐次确认。
+
+<details>
+<summary>查看完整功能清单</summary>
 
 - **本地模型管理**：启动、停止 llama.cpp 的 `llama-server`。打开设置页时，用和 `llama-server --fit` 相同的算法估算每个模型在你这张卡上能不能跑、该怎么放（MoE 模型会给出「专家层放内存几层」的推荐值）；运行中记录实际生成速度，也可以手动跑一次 `llama-bench`。
 - **外部接口**：可以同时接几家 OpenAI 兼容的服务（DeepSeek、OpenAI、OpenRouter、硅基流动、通义、Kimi、智谱、Ollama、LM Studio 或自定义地址），在输入框的模型菜单里切换。余额不足时报错旁边直接给充值页链接（官方服务商内置，one-api / new-api 搭的中转站自动识别，也可以自己填）。
@@ -36,26 +68,18 @@
 
 > 防护效果和模型强相关，换了模型结果可能不同。
 
-## 需要准备
+</details>
+
+## 从源码运行
 
 | 必须 | 说明 |
 |---|---|
 | Windows 10/11 x64 | 其它系统没试过 |
 | Node.js ≥ 22.13 | 后端用到内置的 `node:sqlite` |
 | pnpm（`corepack enable`） | 只有构建前端时用 |
-| llama.cpp 的 `llama-server.exe` | 跑本地模型才需要，自己下载；越新越好，新模型往往要新版本 |
-| GGUF 模型文件 | 放在同一个文件夹里 |
-
-| 可选 | 用途 |
-|---|---|
-| WSL2（Ubuntu） | 「运行命令」在隔离副本里跑 |
-| 同目录的 `llama-fit-params.exe`、`llama-bench.exe` | 本地模型的估算和测速 |
-| 外部接口的 API key | 不跑本地模型、或用主管模式时 |
-
-## 开始用
 
 ```powershell
-git clone <仓库地址> inkfall
+git clone https://github.com/inkfall-app/inkfall.git inkfall
 cd inkfall\web
 corepack pnpm install
 node build-local.mjs        # 产物在 web\dist
@@ -65,7 +89,7 @@ node server\index.mjs       # 打开 http://127.0.0.1:8093
 
 第一次打开会有引导：选推理引擎（`llama-server.exe`）和模型文件夹，或者接一家外部接口。之后都能在「设置」里改。
 
-数据（聊天记录、设置、记忆、密钥）默认放在 `server\data\`，不会进 git。想放别处，启动前设环境变量 `WORKBENCH_DATA_DIR`。
+数据（聊天记录、设置、记忆、密钥）默认放在 `server\data\`，默认受 .gitignore 排除。想放别处，启动前设环境变量 `WORKBENCH_DATA_DIR`。
 
 **改前端时**：另开一个终端 `cd web; node dev-local.mjs`，打开 http://localhost:8092 （热更新，请求转给 8093 的后端）。
 
@@ -73,7 +97,7 @@ node server\index.mjs       # 打开 http://127.0.0.1:8093
 
 端口：8091 llama-server，8092 前端开发服务器，8093 后端。
 
-## 目录
+## 项目结构
 
 ```
 server/   Node 后端：模型进程、接口转发、工具循环、MCP、记忆、技能（无第三方依赖，说明见 server/README.md）
@@ -98,6 +122,6 @@ npm test
 cd web; corepack pnpm run type; corepack pnpm run lint
 ```
 
-## 许可证
+## 许可证与致谢
 
 MIT，见 [`LICENSE`](LICENSE)。前端最初来自 deepseek-ai/chat-demo（MIT），技能部分参照 NousResearch/hermes-agent（MIT），字体用 OFL，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。Inkfall 与 DeepSeek、Nous Research 都没有关联。
