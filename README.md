@@ -18,7 +18,7 @@
 
 ## 第一次使用
 
-1. 从[发布页](https://github.com/inkfall-app/inkfall/releases/latest)下载 Windows 10/11 x64 安装包。v0.4.0 未签名，可用 PowerShell 的 `Get-FileHash .\Inkfall-Setup-0.4.0.exe` 对照发布页的 SHA-256。
+1. 从[发布页](https://github.com/inkfall-app/inkfall/releases/latest)下载 Windows 10/11 x64 安装包。安装包未签名，可用 PowerShell 的 `Get-FileHash .\Inkfall-Setup-*.exe` 对照发布页的 SHA-256。
 2. 选择模型。Inkfall 不绑定特定推理引擎。除内置的 llama.cpp 模型管理外，也可通过 OpenAI 兼容接口连接 Ollama、LM Studio 或其他本地及云端推理服务。**使用内置模型管理**需要 [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) 的 `llama-server.exe` 和 GGUF 模型目录。同一发布包里的 `llama-fit-params.exe`、`llama-bench.exe` 放在旁边，才能估算显存和测速。**使用云端**只需配置兼容 OpenAI 的接口和密钥。
 3. 选一个示例项目，试着问「这个项目怎么启动？先读 README 和入口文件，暂时不要修改。」确认回答后，再让它补全安装步骤。
 
