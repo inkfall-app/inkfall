@@ -10,7 +10,7 @@ import { sseSender } from './mcp/approvals.mjs';
 import { cleanWorkbenchLabel, createUntrustedBoundary, OUTSIDE_MESSAGE_SOURCES } from './tools/untrusted.mjs';
 import { filterToolHistory } from './tools/history.mjs';
 import { takeLocalTask } from './tools/local-task.mjs';
-import { appendSystem, assembleContext, formatHookContext, prefixCurrentInfo, prependIdentity } from './context.mjs';
+import { assembleContext, formatHookContext, prefixCurrentInfo, prependIdentity } from './context.mjs';
 
 export { appendSystem } from './context.mjs';
 

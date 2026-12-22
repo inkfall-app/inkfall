@@ -298,6 +298,7 @@ async function run(input, deps, team, signal, emit) {
       await lease.release();
     } catch (error) {
       if (outcome === 'accepted') outcome = 'unknown';
+      // oxlint-disable-next-line no-unsafe-finally -- 释放失败要盖过原来的结果
       throw error;
     } finally {
       if (assigned && !signal.aborted) record(config, member, input.materials.length > 0, outcome, reworked, delivered);

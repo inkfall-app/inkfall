@@ -195,7 +195,7 @@
 }
 
 .pluginAnnotation {
-  color: var(--dsw-alias-label-dimmed);
+  color: var(--dsw-alias-label-tertiary);
   font-size: 0.8125rem;
   white-space: pre-wrap;
   overflow-wrap: anywhere;

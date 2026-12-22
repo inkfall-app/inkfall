@@ -10,6 +10,11 @@
   overscroll-behavior: contain;
 }
 
+/* 展开改动时给够地方看；按钮见 .card > .actions，始终露在外面 */
+.list:has(.change[open]) {
+  max-height: calc(var(--app-viewport-height, 100dvh) * 0.6);
+}
+
 .card {
   display: flex;
   flex-direction: column;
@@ -136,6 +141,13 @@
   margin-top: 8px;
 }
 
+.card > .actions {
+  position: sticky;
+  bottom: 0;
+  padding-block: 4px;
+  background-color: var(--dsw-alias-bg-base);
+}
+
 .message,
 .url,
 .warning {
@@ -212,7 +224,7 @@
 .diff {
   white-space: pre;
   overflow: auto;
-  max-height: 42vh;
+  max-height: 34vh;
   direction: ltr;
   unicode-bidi: isolate;
 }

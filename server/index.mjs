@@ -11,6 +11,7 @@ import { listModels } from './models.mjs';
 import { handleRemoteBody } from './remote.mjs';
 import { serveSupervisor } from './supervisor.mjs';
 import { handleRemoteSettingsApi, readSavedRemote } from './remote-settings.mjs';
+import { enableSecretEncryption } from './secret-box.mjs';
 import { handleSetupApi } from './local-settings.mjs';
 import { handleDiagnosticsApi } from './diagnostics.mjs';
 import { createRuntimeConfig, saveRouteSettings, validateRouteSettings } from './route-settings.mjs';
@@ -1344,6 +1345,7 @@ async function handleSkillsApi(req, res, pathname, searchParams, body) {
 
 async function main() {
   profiles = loadProfiles(resolvePath(serverDir, 'profiles'));
+  enableSecretEncryption();
 
   const loaded = loadConfig(process.env, {
     readSavedRemote(dataDir) {

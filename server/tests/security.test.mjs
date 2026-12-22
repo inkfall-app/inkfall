@@ -100,8 +100,8 @@ test('llama-server 密钥：路径含中文时改用环境变量 LLAMA_API_KEY�
       assert.deepEqual(auth, { args: [], env: { LLAMA_API_KEY: 'a'.repeat(64) } }, kind);
       assert.equal(manager._buildArgs(params).includes('--api-key-file'), false, kind);
     }
-    assert.deepEqual(new LlamaManager(config, { apiKeyFile: 'D:\data\k' })._auth(),
-      { args: ['--api-key-file', 'D:\data\k'], env: null });
+    assert.deepEqual(new LlamaManager(config, { apiKeyFile: 'D:\\data\\k' })._auth(),
+      { args: ['--api-key-file', 'D:\\data\\k'], env: null });
     assert.deepEqual(new LlamaManager(config)._auth(), { args: [], env: null });
   } finally {
     rmSync(dir, { recursive: true, force: true });

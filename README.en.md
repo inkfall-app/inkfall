@@ -24,13 +24,15 @@ Bring your own model to read a project, edit files and run commands. Review edit
 
 ## From reading a project to updating its README
 
-![The model lists the folder and reads files before answering](assets/screenshots/en-chat.png)
+[![Demo: ask about a project, review the README edit, approve it, then undo it](assets/demo/inkfall-demo-en.gif)](assets/demo/inkfall-demo-en.mp4)
+
+<sub>32 seconds. Click for the full-resolution video.</sub>
 
 | Before a file changes you see one line: which file, how many lines, and the first change | After each turn: what actually changed, with one-click undo |
 |---|---|
 | ![File-change approval card](assets/screenshots/en-approval.png) | ![Turn summary and undo](assets/screenshots/en-done.png) |
 
-<sub>Demo project with simulated API responses. Screenshots show the main branch. Wording may differ in the released app.</sub>
+<sub>Demo project with simulated API responses. The demo and screenshots show the main branch. Wording may differ in the released app.</sub>
 
 ## Models and workspaces
 
@@ -89,7 +91,7 @@ node server\index.mjs       # open http://127.0.0.1:8093
 
 The first run walks you through choosing the inference engine (`llama-server.exe`) and the model folder, or connecting a remote API. Everything can be changed later in Settings.
 
-Data (chats, settings, memories, keys) lives in `server\data\` by default and is ignored by Git by default. To keep it elsewhere, set `WORKBENCH_DATA_DIR` before starting.
+Data (chats, settings, memories, keys) lives in `server\data\` by default and is ignored by Git by default. To keep it elsewhere, set `WORKBENCH_DATA_DIR` before starting. API keys entered in the app and MCP sign-in tokens are encrypted with Windows DPAPI, so you will need to enter them again on another PC or Windows account. Keys in `config.local.json` or in an MCP server's environment variables and headers are still plain text.
 
 **Working on the frontend**: in another terminal run `cd web; node dev-local.mjs` and open http://localhost:8092 (hot reload; requests are forwarded to the backend on 8093).
 

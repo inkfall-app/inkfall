@@ -1,5 +1,4 @@
 import { opendir } from 'node:fs/promises';
-import { join } from 'node:path';
 import defaults from '../config.default.json' with { type: 'json' };
 import { ToolError } from './files.mjs';
 import {

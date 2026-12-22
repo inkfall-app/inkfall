@@ -584,6 +584,7 @@ export class McpClient extends EventEmitter {
       } finally {
         this.scopes.delete(scope);
         for (const item of scope.inbound.values()) item.cancel.abort();
+        // oxlint-disable-next-line no-unsafe-finally -- 需要用户在场时，用这个错误替换原来的
         if (scope.needsChat) throw new McpLocalError(NEEDS_CHAT, 'input_required');
       }
     };

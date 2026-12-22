@@ -1,13 +1,32 @@
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { openSecret, sealSecret, secretEncryptionOn } from './secret-box.mjs';
 
 export function loadKeyFile(dataDir, name) {
+  let stored;
   try {
-    return readFileSync(join(dataDir, name), 'utf8').trim();
+    stored = readFileSync(join(dataDir, name), 'utf8').trim();
   } catch {
     return '';
   }
+  let opened;
+  try {
+    opened = openSecret(dataDir, stored);
+  } catch (error) {
+    // 当作没填，文件留着不动
+    console.warn(`[密钥] ${name} 读不出来：${error.message}`);
+    return '';
+  }
+  if (!opened.sealed && opened.text && secretEncryptionOn()) {
+    // 以前存的明文：读到就换成加密的
+    try {
+      saveKeyFile(dataDir, name, opened.text);
+    } catch (error) {
+      console.warn(`[密钥] ${name} 没能转成加密保存：${error.message}`);
+    }
+  }
+  return opened.text;
 }
 
 export function saveKeyFile(dataDir, name, key) {
@@ -20,7 +39,7 @@ export function saveKeyFile(dataDir, name, key) {
   mkdirSync(dataDir, { recursive: true });
   const temporary = join(dataDir, `.${name}-${randomUUID()}.tmp`);
   try {
-    writeFileSync(temporary, `${key}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
+    writeFileSync(temporary, `${sealSecret(dataDir, key)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' });
     renameSync(temporary, file);
   } catch (error) {
     rmSync(temporary, { force: true });

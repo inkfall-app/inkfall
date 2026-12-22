@@ -1,8 +1,9 @@
-// OAuth 凭据单独存放，沿用看图密钥的 dataDir 文件方案。
+// OAuth 凭据单独存放，沿用看图密钥的 dataDir 文件方案；旧的明文文件下次保存时换成加密的。
 import { randomBytes } from 'node:crypto';
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
+import { openSecret, sealSecret } from '../secret-box.mjs';
 
 function parseOAuthFile(text) {
   const data = JSON.parse(text);
@@ -12,6 +13,7 @@ function parseOAuthFile(text) {
 
 export class OAuthFiles {
   constructor(dataDir) {
+    this.dataDir = dataDir;
     this.dir = dataDir && join(dataDir, 'mcp-oauth');
   }
 
@@ -34,7 +36,7 @@ export class OAuthFiles {
   load(id) {
     if (!this.dir) return {};
     try {
-      return parseOAuthFile(readFileSync(this.file(id), 'utf8'));
+      return parseOAuthFile(openSecret(this.dataDir, readFileSync(this.file(id), 'utf8')).text);
     } catch (error) {
       if (error.code === 'ENOENT') return {};
     }
@@ -44,7 +46,7 @@ export class OAuthFiles {
   async loadAsync(id, signal) {
     if (!this.dir) return {};
     try {
-      return parseOAuthFile(await readFile(this.file(id), { encoding: 'utf8', signal }));
+      return parseOAuthFile(openSecret(this.dataDir, await readFile(this.file(id), { encoding: 'utf8', signal })).text);
     } catch (error) {
       if (error.code === 'ENOENT') return {};
       throw new Error('读取 MCP 登录文件失败');
@@ -62,7 +64,7 @@ export class OAuthFiles {
     mkdirSync(this.dir, { recursive: true, mode: 0o700 });
     const temporary = `${file}.${randomBytes(8).toString('hex')}.tmp`;
     try {
-      writeFileSync(temporary, `${JSON.stringify(data)}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+      writeFileSync(temporary, `${sealSecret(this.dataDir, JSON.stringify(data))}\n`, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
       if (process.platform !== 'win32') chmodSync(temporary, 0o600);
       renameSync(temporary, file);
     } finally {

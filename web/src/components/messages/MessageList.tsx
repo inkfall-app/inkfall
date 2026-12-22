@@ -198,6 +198,8 @@ export const MessageList = ({
       setSpacer(0)
     }
     scrollToBottom()
+    // 只在换会话、来新消息时定位；回答过程中 messages 和 streaming 一直在变，不能跟着重跑
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [session.id, lastMessageId, scrollToBottom])
 
   useLayoutEffect(() => {

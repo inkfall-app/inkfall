@@ -30,6 +30,8 @@
 |---|---|
 | ![改文件的确认卡片](assets/screenshots/approval.png) | ![本轮操作摘要和撤销](assets/screenshots/done.png) |
 
+[看 32 秒演示视频（英文界面）](assets/demo/inkfall-demo-en.mp4)
+
 <sub>演示使用示例项目和模拟 API 响应。截图来自主分支，已发布版本的界面文字可能略有不同。</sub>
 
 ## 模型与工作区
@@ -89,7 +91,7 @@ node server\index.mjs       # 打开 http://127.0.0.1:8093
 
 第一次打开会有引导：选推理引擎（`llama-server.exe`）和模型文件夹，或者接一家外部接口。之后都能在「设置」里改。
 
-数据（聊天记录、设置、记忆、密钥）默认放在 `server\data\`，默认受 .gitignore 排除。想放别处，启动前设环境变量 `WORKBENCH_DATA_DIR`。
+数据（聊天记录、设置、记忆、密钥）默认放在 `server\data\`，默认受 .gitignore 排除。想放别处，启动前设环境变量 `WORKBENCH_DATA_DIR`。在界面里填的接口密钥和 MCP 登录凭证用 Windows 自带的 DPAPI 加密，换电脑或换 Windows 用户后要重新填；写在 `config.local.json` 或 MCP 服务的环境变量、请求头里的密钥仍是明文。
 
 **改前端时**：另开一个终端 `cd web; node dev-local.mjs`，打开 http://localhost:8092 （热更新，请求转给 8093 的后端）。
 

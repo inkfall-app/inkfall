@@ -241,3 +241,30 @@ test('旧库升级：重新打开时给已有会话补上分块，已算好的�
   assert.equal(reopened.getSetting('chunkVersion'), CHUNK_VERSION);
   reopened.close();
 });
+
+test('向量缓存：第二次搜索不再读向量；改过的块重读，删掉的对话搜不到', async () => {
+  const store = new SessionStore(':memory:');
+  const index = new SemanticIndex({ store, manager: running, embed: fakeEmbed(), model: 'm', pauseMs: 0 });
+  store.saveSession(session('s1', '画画', [['画一只鹈鹕', '好']]));
+  store.saveSession(session('s2', '硬件', [['显存多大', '8G']]));
+  await index.kick();
+  let reads = 0;
+  const read = store.chunkVector.bind(store);
+  store.chunkVector = (...args) => { reads += 1; return read(...args); };
+  const ids = async (query) => (await index.search(query)).sessions.map((item) => item.id);
+  assert.deepEqual(await ids('pelican'), ['s1']);
+  assert.equal(reads, 2);
+  assert.deepEqual(await ids('vram'), ['s2']);
+  assert.equal(reads, 2);
+
+  store.saveSession(session('s1', '画画', [['明天天气怎么样', '晴']], Date.UTC(2026, 10, 18)));
+  await index.kick();
+  assert.deepEqual(await ids('pelican'), []);
+  assert.deepEqual(await ids('weather'), ['s1']);
+  assert.equal(reads, 3);
+
+  store.deleteSession('s1');
+  assert.deepEqual(await ids('weather'), []);
+  assert.equal(index.vectors.size, 1);
+  store.close?.();
+});

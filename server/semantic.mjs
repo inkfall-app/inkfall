@@ -87,6 +87,8 @@ export class SemanticIndex {
     this.minScore = minScore;
     this.running = null;
     this.lastError = null;
+    // 解码好的向量：块 id → { hash, vector }。1 万块 1024 维约 40 MB
+    this.vectors = new Map();
   }
 
   get available() {
@@ -160,6 +162,24 @@ export class SemanticIndex {
     return { ok: true, note: missing > 0 ? `还有 ${missing} 条记忆没算完向量，这部分只按字面匹配` : '', items };
   }
 
+  /** 全部块的向量。只从库里读新增或改过的，已删的顺手丢掉，所以不用在各个写入点通知失效。 */
+  #chunkVectors() {
+    const next = new Map();
+    const out = [];
+    for (const { id, hash, sessionId } of this.store.chunkVectorKeys(this.model)) {
+      let entry = this.vectors.get(id);
+      if (!entry || entry.hash !== hash) {
+        const blob = this.store.chunkVector(id, hash, this.model);
+        if (!blob) continue;
+        entry = { hash, vector: fromBlob(blob) };
+      }
+      next.set(id, entry);
+      out.push({ id, sessionId, vector: entry.vector });
+    }
+    this.vectors = next;
+    return out;
+  }
+
   /**
    * 按意思找相近的对话：每个对话取最相近那块的分数，从高到低，最多 limit 个。
    * 返回 { ok, note, sessions: [{ id, title, updatedAt, score, snippet }] }；不能用时 ok 为 false，note 说明原因。
@@ -174,19 +194,20 @@ export class SemanticIndex {
       return { ok: false, note: `语义检索出错：${error.message}`, sessions: [] };
     }
     const best = new Map();
-    for (const row of this.store.chunkVectors(this.model)) {
-      if (row.sessionId === excludeId) continue;
-      const score = dot(queryVector, fromBlob(row.vector));
+    for (const { id, sessionId, vector } of this.#chunkVectors()) {
+      if (sessionId === excludeId) continue;
+      const score = dot(queryVector, vector);
       if (score < this.minScore) continue;
-      const current = best.get(row.sessionId);
-      if (!current || score > current.score) {
-        best.set(row.sessionId, { id: row.sessionId, title: row.title, updatedAt: row.updatedAt, score, text: row.text });
-      }
+      const current = best.get(sessionId);
+      if (!current || score > current.score) best.set(sessionId, { chunk: id, sessionId, score });
     }
     const sessions = [...best.values()]
       .sort((a, b) => b.score - a.score)
       .slice(0, limit)
-      .map(({ text, ...rest }) => ({ ...rest, snippet: snippetOf(text) }));
+      .map(({ chunk, sessionId, score }) => {
+        const { text, title, updatedAt } = this.store.chunkHit(chunk);
+        return { id: sessionId, title, updatedAt, score, snippet: snippetOf(text) };
+      });
     const missing = total - done;
     return {
       ok: true,

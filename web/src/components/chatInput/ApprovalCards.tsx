@@ -128,7 +128,8 @@ const DiffPreview = ({ file, withHeading = true }: { file: NonNullable<ToolAppro
   const id = useId()
   const [expanded, setExpanded] = useState(false)
   const limit = 4000
-  const lines = 8
+  // 点开「查看改动」就该看得到改动，框内自己滚动；特别长的才要再点一次展开
+  const lines = 60
   const cutoff = useMemo(() => {
     let end = 0
     for (let i = 0; i < lines; i += 1) {
@@ -360,8 +361,8 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
     typeof (execution.input as { text?: unknown }).text === 'string'
     ? (execution.input as { text: string }).text : null
   // 改写旧记忆：后端把会被改掉、合并掉的原文放在 input.replaces 里，卡片上直接摆出来（不收起）
-  const memoryReplaces = memoryText !== null && Array.isArray((execution?.input as { replaces?: unknown }).replaces)
-    ? ((execution?.input as { replaces: unknown[] }).replaces)
+  const memoryReplaces = memoryText !== null && Array.isArray((execution?.input as { replaces?: unknown } | undefined)?.replaces)
+    ? (execution?.input as { replaces: unknown[] } | undefined ?? { replaces: [] }).replaces
       .map((item) => (item && typeof item === 'object' && typeof (item as { text?: unknown }).text === 'string'
         ? (item as { text: string }).text : ''))
       .filter(Boolean)

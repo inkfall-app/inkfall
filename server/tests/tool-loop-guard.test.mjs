@@ -736,6 +736,7 @@ const networkStream = (parts) => (signal) => (async function* () {
       else yield part;
     }
   } finally {
+    // oxlint-disable-next-line no-unsafe-finally -- 就是要模拟这个行为
     if (signal?.aborted) throw new DOMException('This operation was aborted', 'AbortError');
   }
 })();

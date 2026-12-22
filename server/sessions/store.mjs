@@ -352,9 +352,12 @@ export class SessionStore {
                    VALUES (?, ?, ?, ?, ?, ?, ?)`),
       pendingChunks: p('SELECT id, hash, text FROM chunks WHERE vector IS NULL OR model IS NOT ? ORDER BY id LIMIT ?'),
       putVector: p('UPDATE chunks SET model = ?, vector = ? WHERE id = ? AND hash = ?'),
-      vectorRows: p(`SELECT c.session_id, c.text, c.vector, s.title, s.updated_at
+      vectorKeys: p(`SELECT c.id, c.hash, c.session_id
                      FROM chunks c JOIN sessions s ON s.id = c.session_id
                      WHERE c.model = ? AND c.vector IS NOT NULL`),
+      vectorOf: p('SELECT vector FROM chunks WHERE id = ? AND hash = ? AND model = ? AND vector IS NOT NULL'),
+      chunkHit: p(`SELECT c.text, s.title, s.updated_at
+                   FROM chunks c JOIN sessions s ON s.id = c.session_id WHERE c.id = ?`),
       chunkStats: p(`SELECT COUNT(*) AS total,
                      COALESCE(SUM(CASE WHEN model = ? AND vector IS NOT NULL THEN 1 ELSE 0 END), 0) AS done
                      FROM chunks`),
@@ -660,15 +663,21 @@ export class SessionStore {
     return this.sql.putVector.run(model, vector, id, hash).changes > 0;
   }
 
-  /** 用 model 算好的全部向量：[{ sessionId, text, vector(Buffer), title, updatedAt }] */
-  chunkVectors(model) {
-    return this.sql.vectorRows.all(model).map((row) => ({
-      sessionId: row.session_id,
-      text: row.text,
-      vector: Buffer.from(row.vector),
-      title: row.title,
-      updatedAt: row.updated_at
-    }));
+  /** 用 model 算好向量的块，只有编号和指纹，不读向量：[{ id, hash, sessionId }] */
+  chunkVectorKeys(model) {
+    return this.sql.vectorKeys.all(model).map((row) => ({ id: row.id, hash: row.hash, sessionId: row.session_id }));
+  }
+
+  /** 一块的向量（Buffer）；块已被改写或删掉时返回 null */
+  chunkVector(id, hash, model) {
+    const row = this.sql.vectorOf.get(id, hash, model);
+    return row ? Buffer.from(row.vector) : null;
+  }
+
+  /** 搜索命中的那块：{ text, title, updatedAt } */
+  chunkHit(id) {
+    const row = this.sql.chunkHit.get(id);
+    return row ? { text: row.text, title: row.title, updatedAt: row.updated_at } : null;
   }
 
   chunkStats(model) {

@@ -21,7 +21,7 @@
     ]
   },
   "build": {
-    "appId": "local.modelworkbench",
+    "appId": "io.github.inkfall-app.inkfall",
     "productName": "Inkfall",
     "directories": {
       "output": "release"
