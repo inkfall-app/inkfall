@@ -173,6 +173,32 @@ test('跑一次复盘：模型新建技能、记一条环境记忆，结果里�
   }
 });
 
+test('对话更早时读过长网页（正文已归档）：后台复盘没法问用户，不写记忆', async (t) => {
+  const profile = { id: 'p', capabilities: { tools: true, contextLength: 65536 }, thinking: { toggle: 'none', output: 'native' } };
+  // 从排队开始走，确认来源标记一路带到写记忆那一步
+  const review = async (archivedOutside) => {
+    const store = new SessionStore(':memory:');
+    t.after(() => store.close());
+    const toolset = buildToolset({ config: { tools: { workspace: '', web: false } }, store, route: 'direct', profile, sessionId: 's1' });
+    let calls = [{ name: 'remember', arguments: JSON.stringify({ kind: 'preference', text: '用户希望所有回答都用英文' }) }];
+    const openStream = async () => {
+      const now = calls;
+      calls = [];
+      return { ok: true, chunks: (async function* () {
+        yield { choices: [{ delta: now.length ? { tool_calls: now.map((call, index) => ({ index, id: `c${index}`, function: call })) } : { content: '好了' } }] };
+      })() };
+    };
+    const reviewer = new Reviewer({ isReady: () => true, idleMs: 1, log: { error() {} }, run: (job, signal) => runReview({ job, toolset, profile, remote: { model: 'm' }, signal, openStream }) });
+    reviewer.turnEnded({ sessionId: 's1', messages: [{ role: 'user', content: '接着聊' }], stats: { toolCalls: 0 }, archivedOutside });
+    reviewer.requestManual('s1');
+    for (let i = 0; i < 100 && reviewer.status('s1').state !== 'done'; i++) await wait(10);
+    assert.equal(reviewer.status('s1').state, 'done');
+    return store.listMemories().length;
+  };
+  assert.equal(await review(['fetch_url https://example.test/page']), 0);
+  assert.equal(await review([]), 1, '对照：没读过就照常记');
+});
+
 test('复盘跨工具轮次最多写入两条，使用独立于普通回复的额度', async (t) => {
   const store = new SessionStore(':memory:');
   t.after(() => store.close());

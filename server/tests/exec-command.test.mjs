@@ -318,7 +318,8 @@ test('run_command disclosure and direct or nested hard calls share the gates', a
   const f = await fixture(t);
   const valid = f.turn();
   assert.ok(valid.tools.tools.some(({ name }) => name === 'run_command'));
-  assert.match(valid.tools.blockReason('fetch_url'), /关闭联网/);
+  assert.equal(valid.tools.blockReason('fetch_url'), null);
+  assert.match(valid.tools.blockReason('web_search'), /这个工具暂停使用/);
   async function blocked(turn, reason) {
     assert.ok(!turn.tools.tools.some(({ name }) => name === 'run_command'));
     assert.match((await turn.call()).content, reason);

@@ -1,6 +1,7 @@
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { ToolError } from './files.mjs';
+import { createFetchGuard, pageLinks } from './web-origin.mjs';
 
 // 联网只读工具。设计见 docs/design/05-工具循环.md。
 // 外部结果标记为 untrusted，发送给模型时加本会话编号边界。
@@ -200,7 +201,8 @@ function assertStandardPort(url) {
   }
 }
 
-async function assertPublic(url, lookup, viaProxy) {
+/** 只看网址字面，不查域名。返回主机名。 */
+function assertLiteral(url) {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new ToolError(`只能读 http / https 网址：${url.protocol}`);
   }
@@ -209,6 +211,12 @@ async function assertPublic(url, lookup, viaProxy) {
   if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal')) {
     throw new ToolError(`不能访问本机或内网地址：${host}`);
   }
+  if (isIP(host) && isPrivateAddress(host)) throw new ToolError(`不能访问本机或内网地址：${host}`);
+  return host;
+}
+
+async function assertPublic(url, lookup, viaProxy) {
+  const host = assertLiteral(url);
   let addresses;
   if (isIP(host)) {
     addresses = [host];
@@ -305,8 +313,15 @@ async function fetchUrl(args, ctx) {
     throw new ToolError(`不是有效的网址：${args.url}（要写完整，例如 https://example.com/page）`);
   }
 
+  // 能改文件、跑命令的回合：模型自己写的网址可能要先问用户
+  const guard = ctx.webGated ? createFetchGuard(url, ctx) : null;
   let response;
   for (let hop = 0; ; hop++) {
+    if (guard) {
+      assertLiteral(url);
+      const refused = await guard(url, hop > 0);
+      if (refused) return refused;
+    }
     await assertPublic(url, lookup, viaProxy);
     try {
       response = await fetchImpl(url, {
@@ -365,9 +380,10 @@ async function fetchUrl(args, ctx) {
     notes.push(`已显示第 ${offset + 1}-${end} 个字，正文共 ${chars.length} 个字` +
       (end < chars.length ? `。用 offset=${end} 继续读取` : ''));
   }
+  const links = ctx.webGated && looksHtml && offset === 0 ? pageLinks(decoded, url, decodeEntities) : [];
   if (cut) notes.push(`网页超过 ${MAX_BYTES / 1024 / 1024} MB，后面的部分没有下载`);
   return {
-    content: title ? `${title}\n\n${part}` : part,
+    content: (title ? `${title}\n\n${part}` : part) + (links.length ? `\n\n网页里的链接：\n${links.join('\n')}` : ''),
     source: `fetch_url ${url.href}`,
     notes
   };

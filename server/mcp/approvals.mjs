@@ -28,7 +28,7 @@ export class ApprovalHub {
   async request(info, stream) {
     const { decision } = await this.wait('approval', info, stream, {
       timeoutMs: this.timeoutMs, expired: 'timeout', aborted: 'cancelled',
-      decisions: info.sessionGrant ? [...DECISIONS, 'allow_session'] : DECISIONS
+      decisions: [...DECISIONS, ...(info.sessionGrant ? ['allow_session'] : []), ...(info.turnGrant ? ['allow_turn'] : [])]
     });
     return decision;
   }

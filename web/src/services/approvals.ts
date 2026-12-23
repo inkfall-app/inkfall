@@ -7,7 +7,7 @@ import type { ExecGrantScope } from './tools.js'
  * 这些事件不进消息内容；回复结束（正常、出错、停止）时这次回复的审批一并清掉。
  */
 
-type ToolDecision = 'once' | 'always' | 'allow_session' | 'deny'
+type ToolDecision = 'once' | 'always' | 'allow_session' | 'allow_turn' | 'deny'
 export type ElicitationDecision = 'accept' | 'decline' | 'cancel'
 type ApprovalDecision = ToolDecision | ElicitationDecision
 
@@ -69,8 +69,12 @@ export type ToolApproval = ApprovalBase & {
   directories?: string[]
   skipped?: { path: string; reason: string }[]
   command?: CommandApproval
+  /** 读过文件后，模型想打开自己写的网址 */
+  webAccess?: { url: string; host: string; redirected: boolean }
   outbound?: { model: string; host: string }
   sessionGrant?: ExecGrantScope
+  /** 读过外部资料后，可以放行这一轮剩下的文件改动 */
+  turnGrant?: boolean
   autoApproved: boolean
   /** 放手模式自动允许（设计 2026-12-18-放手模式） */
   release: boolean
@@ -110,7 +114,7 @@ export const useApprovals = create<ApprovalState>(() => ({ items: [], busy: [], 
 const refreshGrants = () => useApprovals.setState(({ grantRevision }) => ({ grantRevision: grantRevision + 1 }))
 const isAuto = (item: ApprovalRequest) => item.type === 'x_approval' && item.autoApproved
 const isExec = (item: ApprovalRequest | undefined) =>
-  item?.type === 'x_approval' && Boolean(item.fileChange || item.fileChanges || item.command)
+  item?.type === 'x_approval' && Boolean(item.fileChange || item.fileChanges || item.command || item.webAccess)
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -189,6 +193,9 @@ const readApproval = (type: string, payload: Record<string, unknown>): ApprovalR
       const fileChanges = Array.isArray(payload.fileChanges) && payload.fileChanges.every(isFileChange)
         ? payload.fileChanges : undefined
       const command = readCommand(payload.command)
+      const access = payload.webAccess
+      const webAccess = isRecord(access) && typeof access.url === 'string' && typeof access.host === 'string'
+        ? { url: access.url, host: access.host, redirected: access.redirected === true } : undefined
       const directories = Array.isArray(payload.directories)
         ? payload.directories.filter((value): value is string => typeof value === 'string').slice(0, 16) : undefined
       const skipped = Array.isArray(payload.skipped) ? payload.skipped.filter(isSkipped) : undefined
@@ -204,7 +211,7 @@ const readApproval = (type: string, payload: Record<string, unknown>): ApprovalR
         return null
       }
       const scope = payload.sessionGrant
-      const sessionGrant: ExecGrantScope | undefined = isRecord(scope) && (scope.kind === 'directory' || scope.kind === 'program') &&
+      const sessionGrant: ExecGrantScope | undefined = isRecord(scope) && (scope.kind === 'directory' || scope.kind === 'program' || scope.kind === 'site') &&
         Array.isArray(scope.values) && scope.values.every((value) => typeof value === 'string')
         ? { kind: scope.kind, values: scope.values as string[], packages: scope.packages === true, native: scope.native === true }
         : undefined
@@ -223,8 +230,10 @@ const readApproval = (type: string, payload: Record<string, unknown>): ApprovalR
         directories,
         skipped,
         command,
+        ...(webAccess ? { webAccess } : {}),
         outbound,
         sessionGrant,
+        ...(payload.turnGrant === true ? { turnGrant: true } : {}),
         autoApproved: payload.autoApproved === true,
         release: payload.release === true,
         ...(payload.sandboxAuto === true ? { sandboxAuto: true } : {}),

@@ -579,3 +579,14 @@ details.fold > summary {
 details.fold.grow > summary {
   padding: 0;
 }
+
+/* 更新内容：正文样式照旧，只是字号缩到和设置页一致 */
+.fold .notes {
+  padding-bottom: 8px;
+
+  & :is(h1, h2, h3, h4, p, ul, ol, li) {
+    margin-block: 4px;
+    font-size: 13px;
+    line-height: 20px;
+  }
+}

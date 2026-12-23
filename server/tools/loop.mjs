@@ -329,9 +329,10 @@ export async function runToolLoop(body, req, res, {
 
   let base;
   const outsideSources = new Set();
+  const archivedSources = new Set();
   try {
     base = toChatCompletions(history.body, {
-      model: remote.model, thinkingToggle: profile.thinking.toggle, archived, boundary, outsideSources
+      model: remote.model, thinkingToggle: profile.thinking.toggle, archived, boundary, outsideSources, archivedSources
     });
   } catch (error) {
     sendRemoteError(res, error instanceof RemoteInputError ? 400 : 500, error.message);
@@ -446,7 +447,10 @@ export async function runToolLoop(body, req, res, {
       // 上一批工具执行期间用户补充的话：接在消息末尾（收尾那一轮不收，留给前端排到下一轮）。
       // 等这次请求真的连上了再告诉前端「已送到」；请求失败时前端还留着它，出错结算会退回输入框（复审 2）
       const delivered = !summarize && res.headersSent ? turnState.notes.splice(0) : [];
-      for (const note of delivered) messages.push({ role: 'user', content: userNoteText(note.text) });
+      for (const note of delivered) {
+        toolset.ctx.webOrigins?.noteUser(note.text);
+        messages.push({ role: 'user', content: userNoteText(note.text) });
+      }
       const round = new AbortController();
       const abortRound = () => round.abort();
       controller.signal.addEventListener('abort', abortRound, { once: true });
@@ -740,9 +744,12 @@ export async function runToolLoop(body, req, res, {
         });
       });
 
-      const execReading = { outside: [...outsideSources], workspace: readWorkspace };
+      const execReading = { outside: [...outsideSources], archived: [...archivedSources], workspace: readWorkspace };
       if (!taskValid()) return taskRevoked();
+      const { webOrigins } = toolset.ctx;
+      wanted.forEach((call, index) => webOrigins?.noteCall(call.id, call.name, parsedArgs[index]));
       const outcomes = await runBatch(toolset, wanted, parsedArgs, execReading);
+      for (const item of outcomes) webOrigins?.noteResult(item.call.id, item.content, item.isError);
       const stuck = checkProgress(outcomes);
       if (controller.signal.aborted) return;
 
@@ -840,7 +847,7 @@ export async function runToolLoop(body, req, res, {
     if (onTurnEnd) {
       try {
         onTurnEnd({
-          sessionId, stats: turnStats, outside: [...outsideSources], readOnly: toolset.isReadOnly(),
+          sessionId, stats: turnStats, outside: [...outsideSources], archivedOutside: [...archivedSources], readOnly: toolset.isReadOnly(),
           messages: lastText ? [...messages, { role: 'assistant', content: lastText }] : [...messages]
         });
       } catch (error) {

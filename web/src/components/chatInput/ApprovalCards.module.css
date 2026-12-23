@@ -357,6 +357,7 @@
 /* 自动允许只占一个位置：新旧两条叠在同一格，旧的渐隐 */
 .autoSlot {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   flex-shrink: 0;
   width: 100%;
 }
@@ -435,7 +436,7 @@
 }
 
 .autoText {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;

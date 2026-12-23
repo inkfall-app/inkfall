@@ -85,7 +85,8 @@ export const memoryTools = [
       }
       // 记忆会进以后每次对话：这段对话读过网页、MCP 等外部资料时，资料里的「记下这条偏好」可能被当成用户的意思。
       // 能问用户就逐条问（只给「允许一次」），问不了（后台复盘、只读）就不写。
-      const outside = ctx.execReading?.outside ?? [];
+      // 往轮的长网页会归档成占位，正文不再发出，但模型当时的转述还在对话里，所以也算读过。
+      const outside = [...new Set([...(ctx.execReading?.outside ?? []), ...(ctx.execReading?.archived ?? [])])];
       if (outside.length) {
         const sources = `${outside.slice(0, 3).join('、')}${outside.length > 3 ? ' 等' : ''}`;
         if (!ctx.approve) {

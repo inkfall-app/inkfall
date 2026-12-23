@@ -22,6 +22,8 @@ export type ToolSettings = {
   execOnRemote: boolean
   web: boolean
   webSearch: 'off' | 'deepseek'
+  /** 读过文件后，模型自己写的网址里哪些网站不用问 */
+  webDocHosts: string[]
   archiveResults: boolean
   /** 走外部接口时也带记忆（常驻记忆和记忆工具） */
   memoryOnRemote: boolean
@@ -44,7 +46,7 @@ export type ExecBackend = {
   busy: boolean
 }
 
-export type ExecGrantScope = { kind: 'directory' | 'program'; values: string[]; packages?: boolean; native?: boolean }
+export type ExecGrantScope = { kind: 'directory' | 'program' | 'site'; values: string[]; packages?: boolean; native?: boolean }
 export type ExecGrant = { id: string; kind: ExecGrantScope['kind']; value: string; packages?: boolean; native?: boolean }
 
 /** 信任模式只对开启时的那个工作区生效 */

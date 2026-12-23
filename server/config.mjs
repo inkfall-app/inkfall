@@ -1,3 +1,4 @@
+import { DEFAULT_DOC_HOSTS, validDocHosts } from './tools/web-origin.mjs';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve, win32 } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -313,7 +314,7 @@ export function loadConfig(env = process.env, {
 
   // 工具：workspace 为空 = 文件类工具不提供；filesOnRemote = 走外部接口时也给文件类工具；web = 联网工具
   const toolsLocal = isObject(local.tools) ? local.tools : {};
-  const toolsRaw = { workspace: '', execFiles: true, execCommand: true, execLocal: false, execLocalGrants: false, execAutoOffline: true, filesOnRemote: true, execOnRemote: true, web: true, webSearch: 'off', archiveResults: true, memoryOnRemote: false, mcpOnRemote: false, sessionsOnRemote: false, ...(defaults.tools ?? {}), ...toolsLocal };
+  const toolsRaw = { workspace: '', execFiles: true, execCommand: true, execLocal: false, execLocalGrants: false, execAutoOffline: true, filesOnRemote: true, execOnRemote: true, web: true, webDocHosts: DEFAULT_DOC_HOSTS, webSearch: 'off', archiveResults: true, memoryOnRemote: false, mcpOnRemote: false, sessionsOnRemote: false, ...(defaults.tools ?? {}), ...toolsLocal };
   const workspace = env.WORKBENCH_TOOLS_WORKSPACE ?? toolsRaw.workspace;
   const filesOnRemote = env.WORKBENCH_TOOLS_FILES_ON_REMOTE !== undefined
     ? env.WORKBENCH_TOOLS_FILES_ON_REMOTE === '1'
@@ -349,6 +350,8 @@ export function loadConfig(env = process.env, {
   if (typeof execOnRemote !== 'boolean') throw new Error('tools.execOnRemote 必须是布尔值');
   const web = env.WORKBENCH_TOOLS_WEB !== undefined ? env.WORKBENCH_TOOLS_WEB === '1' : toolsRaw.web;
   if (typeof web !== 'boolean') throw new Error('tools.web 必须是布尔值');
+  const webDocHosts = toolsRaw.webDocHosts;
+  if (!validDocHosts(webDocHosts)) throw new Error('tools.webDocHosts 必须是网站域名数组');
   const webSearch = env.WORKBENCH_TOOLS_WEB_SEARCH ?? toolsRaw.webSearch;
   if (!['off', 'deepseek'].includes(webSearch)) throw new Error('tools.webSearch 只能是 off 或 deepseek');
   const archiveResults = env.WORKBENCH_TOOLS_ARCHIVE !== undefined
@@ -382,6 +385,7 @@ export function loadConfig(env = process.env, {
     filesOnRemote,
     execOnRemote,
     web,
+    webDocHosts: Object.freeze([...webDocHosts]),
     webSearch,
     archiveResults,
     memoryOnRemote,

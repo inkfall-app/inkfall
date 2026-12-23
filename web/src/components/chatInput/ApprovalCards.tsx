@@ -267,12 +267,12 @@ const AutoApprovedRow = ({ item, leaving = false }: { item: AutoItem; leaving?: 
   const t = useTranslate()
   const what = item.command
     ? item.sandboxAuto ? commandLine(item.command, 80) : programName(item.command.program)
-    : item.fileChange?.path ?? item.toolTitle ?? item.tool
+    : item.fileChange ? shortPath(item.fileChange.path) : item.toolTitle || item.tool
   return (
     <div className={`${styles.autoRow} ${leaving ? styles.autoLeave : styles.autoEnter}`}
       role={leaving ? undefined : 'status'} aria-hidden={leaving || undefined}>
       <span className={styles.autoMark} aria-hidden>✓</span>
-      <span className={styles.autoText}>
+      <span className={styles.autoText} title={item.fileChange?.path}>
         {t(item.sandboxAuto ? 'approvalSandboxAutoRan' : 'approvalAutoRan', { what: showDiffControls(what) })}
       </span>
       {item.command ? (
@@ -346,7 +346,9 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
 
   const scope = execution?.sessionGrant
   // 第二个按钮直接写明放行范围（R3），不用再在下面单独解释
-  const scopeButton = scope?.kind === 'program'
+  const scopeButton = scope?.kind === 'site'
+    ? t('approvalAllowSessionSite', { host: showDiffControls(scope.values.join('、')) })
+    : scope?.kind === 'program'
     ? t(scope.packages ? 'approvalAllowSessionProgramPackages' : 'approvalAllowSessionProgram',
       { program: showDiffControls(scope.values.map(programName).join('、')) })
     : scope?.values.includes('')
@@ -371,6 +373,9 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
   let summary: ReactNode
   if (!execution) {
     summary = t(item.type === 'x_elicitation' ? 'approvalElicitationTitle' : 'approvalSamplingTitle', { server: item.server })
+  } else if (execution.webAccess) {
+    summary = t(execution.webAccess.redirected ? 'approvalWebRedirect' : 'approvalWebOpen',
+      { host: showDiffControls(execution.webAccess.host) })
   } else if (execution.fileChange) {
     const file = execution.fileChange
     summary = (
@@ -469,7 +474,12 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
       {item.type === 'x_approval' && item.fileChange && firstChange(item.fileChange.diff) ? (
         <code className={styles.params}>{showDiffControls(firstChange(item.fileChange.diff))}</code>
       ) : null}
-      {item.type === 'x_approval' ? item.fileChange ? (
+      {item.type === 'x_approval' ? item.webAccess ? (
+        <>
+          <code className={styles.url}>{showDiffControls(item.webAccess.url)}</code>
+          <div className={styles.hint} role="note">{t('approvalWebHint')}</div>
+        </>
+      ) : item.fileChange ? (
         <details className={styles.change}>
           <summary>{t('approvalFileDiff')}</summary>
           <DiffPreview file={item.fileChange} withHeading={false} />
@@ -574,6 +584,13 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
                 </Button>
               </span>
             ) : null}
+            {execution?.turnGrant ? (
+              <span title={t('approvalAllowTurnTip')}>
+                <Button size="s" variant="outlined" disabled={busy} onClick={() => void decideApproval(id, 'allow_turn')}>
+                  {t('approvalAllowTurn')}
+                </Button>
+              </span>
+            ) : null}
             {item.type === 'x_approval' && item.allowAlways !== false ? (
               <Button size="s" variant="outlined" disabled={busy} onClick={() => void decideApproval(id, 'always')}>
                 {t('approvalAlways')}
@@ -629,11 +646,11 @@ export const ExecGrantChips = ({ sessionId }: { sessionId: string }) => {
           const value = grant.kind === 'directory'
             ? grant.value ? `${showDiffControls(grant.value)}/` : t('approvalWorkspace')
             : showDiffControls(grant.value)
-          const shown = grant.kind === 'directory' ? value : showDiffControls(programName(grant.value))
+          const shown = grant.kind !== 'program' ? value : showDiffControls(programName(grant.value))
           return (
             <li key={grant.id} className={styles.grantChip} title={value}>
               <span className={styles.grantKind}>
-                {t(grant.kind === 'directory' ? 'approvalGrantKindFiles' :
+                {t(grant.kind === 'site' ? 'approvalGrantKindSite' : grant.kind === 'directory' ? 'approvalGrantKindFiles' :
                   grant.packages ? 'approvalGrantKindPackages' : 'approvalGrantKindProgram')}
               </span>
               <bdi className={styles.grantValue}>{shown}</bdi>
@@ -663,7 +680,7 @@ export const ApprovalCards = ({ sessionId }: { sessionId: string }) => {
     return () => window.removeEventListener('focus', refresh)
   }, [])
   const visible = items.filter((item) => item.type !== 'x_approval' ||
-    !(item.fileChange || item.fileChanges || item.command) || item.session === sessionId)
+    !(item.fileChange || item.fileChanges || item.command || item.webAccess) || item.session === sessionId)
   if (visible.length === 0) {
     return null
   }

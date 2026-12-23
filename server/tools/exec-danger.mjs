@@ -101,3 +101,11 @@ export function classifyNativeCommand(file, args, workspace) {
   }
   return ask.length ? { ask } : {};
 }
+
+// 改了之后不经用户再点头就可能被执行的文件：装依赖、跑测试、推送、双击时顺带运行。
+const RUNS_BY_ITSELF = /(?:^|\/)(?:package\.json|\.npmrc|\.pnpmfile\.cjs|makefile|setup\.py|setup\.cfg|pyproject\.toml|conftest\.py|\.pre-commit-config\.yaml|\.gitattributes)$|(?:^|\/)(?:\.github|\.gitlab|\.husky|\.circleci)(?:\/|$)|\.(?:ps1|psm1|bat|cmd|sh|vbs|lnk|reg|pth)$|(?:^|\/)\.gitlab-ci\.yml$/i;
+
+/** 读过外部资料后，这类文件不能靠「这一轮都允许」放行。path 是工作区里的相对路径。 */
+export function runsByItself(path) {
+  return RUNS_BY_ITSELF.test(String(path).replaceAll('\\', '/'));
+}

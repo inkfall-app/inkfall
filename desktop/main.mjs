@@ -419,7 +419,8 @@ async function startBackend(userData, settingsPath, configuredServerDir, port, f
   });
 
   await waitForBackend();
-  if (useBundledServer && !quitting) {
+  // 没填 serverDir 就是正常用法，不提示；填了却找不到才说一声
+  if (useBundledServer && configuredServerDir && !quitting) {
     await showFallbackNotice(userData, settingsPath);
   }
   if (backendExited) throw backendFailure;

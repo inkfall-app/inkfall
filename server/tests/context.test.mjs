@@ -154,7 +154,8 @@ test('系统提示词随实际工具披露变化，当前信息含日期、可�
   assert.match(systemOf(local), /write_file.*新建缺少的父目录，每次最多新建 8 层、16 个目录/u);
   assert.match(systemOf(local), /新增或修改的文本和新目录需审批后导回/u);
   assert.equal(local.tools.find((item) => item.function.name === 'run_command').function.parameters.properties.timeout_ms.maximum, 600000);
-  assert.match(systemOf(local), /这一轮暂停联网和 MCP 工具[\s\S]*云端执行/u);
+  assert.match(systemOf(local), /MCP 工具和联网搜索：能改文件或跑命令时暂停[\s\S]*允许本地模型运行命令和改文件/u);
+  assert.match(systemOf(local), /读取网页：可用（fetch_url）。[^\n]*照抄不要改/u);
   assert.doesNotMatch(local.messages.at(-1).content, /本会话授权/u);
   assert.match(systemOf(readonly), /当前模式：只读/u);
   assert.doesNotMatch(readonly.messages.at(-1).content, /本会话授权/u);
@@ -165,16 +166,13 @@ test('系统提示词随实际工具披露变化，当前信息含日期、可�
   const remoteExec = await f.request({ route: 'remote', addGrants: true });
   assert.ok(toolsOf(remoteExec).includes('run_command'));
   assert.ok(toolsOf(remoteExec).includes('web_search'));
-  assert.ok(!toolsOf(remoteExec).includes('fetch_url'));
+  assert.ok(toolsOf(remoteExec).includes('fetch_url'));
   assert.match(remoteExec.messages.at(-1).content, /本会话授权：改文件 notes\/；运行 \/usr\/bin\/python3/u);
-  assert.ok(systemOf(remoteExec).includes([
-    '- 联网搜索：可用（web_search）。',
-    '- 读网页（fetch_url）和 MCP：本轮暂停。需要读完整网页时，告诉用户关掉本会话的「云端执行」再问。搜索结果算外部资料，之后的改文件和跑命令会逐次审批。'
-  ].join('\n')));
+  assert.match(systemOf(remoteExec), /联网搜索：可用（web_search）。\n- 读取网页：可用（fetch_url）。[^\n]*\n- MCP 工具：能改文件或跑命令时暂停。[^\n]*云端执行/u);
   f.config.tools.webSearch = 'off';
   const remoteWithoutSearch = await f.request({ route: 'remote', execRemote: true });
   assert.ok(!toolsOf(remoteWithoutSearch).includes('web_search'));
-  assert.match(systemOf(remoteWithoutSearch), /这一轮暂停联网和 MCP 工具/u);
+  assert.match(systemOf(remoteWithoutSearch), /MCP 工具：能改文件或跑命令时暂停/u);
   f.config.tools.webSearch = 'deepseek';
   f.config.tools.execOnRemote = false;
   const remoteNoExec = await f.request({ route: 'remote', execRemote: true });
@@ -194,7 +192,7 @@ test('系统提示词随实际工具披露变化，当前信息含日期、可�
   const network = await f.request();
   assert.ok(toolsOf(network).includes('web_search'));
   assert.match(systemOf(network), /联网搜索：可用/u);
-  assert.doesNotMatch(systemOf(network), /暂停联网|recall_tool_result/u);
+  assert.doesNotMatch(systemOf(network), /时暂停|recall_tool_result/u);
 });
 
 test('修改限额后新请求的系统说明和命令参数同步变化', async (t) => {
@@ -317,7 +315,7 @@ test('信任模式：环境写本机运行，工具规则换成改真实文件�
   assert.match(system, /跑命令：可用（信任模式）。直接在这台 Windows 电脑上、真实工作区里运行，能联网/u);
   assert.match(system, /PowerShell/u);
   assert.match(system, /命令直接改真实文件/u);
-  assert.doesNotMatch(system, /WSL2|命令在副本里运行|安装依赖：packages|暂停联网/u);
+  assert.doesNotMatch(system, /WSL2|命令在副本里运行|安装依赖：packages|时暂停/u);
   assert.ok(toolsOf(payload).includes('run_command'));
   assert.match(payload.tools.find(({ function: spec }) => spec.name === 'run_command').function.description, /Windows 电脑/u);
   const again = await f.request({ addGrants: false });

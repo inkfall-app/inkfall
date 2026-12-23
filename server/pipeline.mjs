@@ -8,6 +8,7 @@ import { resolveImages } from './images.mjs';
 import { handleRemoteBody } from './remote.mjs';
 import { sseSender } from './mcp/approvals.mjs';
 import { cleanWorkbenchLabel, createUntrustedBoundary, OUTSIDE_MESSAGE_SOURCES } from './tools/untrusted.mjs';
+import { webOriginsFrom } from './tools/web-origin.mjs';
 import { filterToolHistory } from './tools/history.mjs';
 import { takeLocalTask } from './tools/local-task.mjs';
 import { assembleContext, formatHookContext, prefixCurrentInfo, prependIdentity } from './context.mjs';
@@ -806,6 +807,7 @@ async function dispatchMessages(req, res, ctx, route, before, meta, replyHooks) 
     profile = typeof ctx.profile === 'function'
       ? await ctx.profile(before?.model)
       : ctx.profile;
+    meta.webOrigins = webOriginsFrom(before?.messages);
     after = transformRequest(before, profile, { includeReminder: false });
     markOutsideSources(before, after);
     // 图片（设计 11）

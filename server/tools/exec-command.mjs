@@ -594,7 +594,8 @@ async function importChanges(ctx, binding, copy, changes, newDirectories, skippe
     server: '工作区文件', tool: 'run_command', allowAlways: false, toolCallId: ctx.toolCallId, session: binding.session,
     fileChanges: proposals.map(({ target, preview }) => ({ path: target.rel, ...preview })), skipped,
     ...(directories.length ? { directories } : {})
-  }, signal, fileGrantScope(proposals.map(({ target }) => target.rel), directories));
+  }, signal, fileGrantScope(proposals.map(({ target }) => target.rel), directories), true,
+    { writePaths: [...proposals.map(({ target }) => target.rel), ...directories] });
   const created = new Map();
   const denied = approval === 'timeout' ? '导回审批超时' : approval === 'deny' ? '用户拒绝导回' : '导回已取消';
   for (const proposal of proposals) {

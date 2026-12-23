@@ -149,7 +149,7 @@ test('request records actual hook injection and explicitly retained history with
     observe: (reading) => seen.push(reading),
     script: (payloads) => payloads.length === 1 ? call('observe', 'observe_context', {}) : stop
   });
-  assert.deepEqual(seen, [{ outside: ['插件 retained 的钩子', '插件 local.fixture 的钩子'], workspace: false }]);
+  assert.deepEqual(seen, [{ outside: ['插件 retained 的钩子', '插件 local.fixture 的钩子'], archived: [], workspace: false }]);
   assert.match(JSON.stringify(payloads[0]), /previous hook.*current hook/);
   assert.doesNotMatch(JSON.stringify(payloads[0]), /x_plugin_context/);
 });

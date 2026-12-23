@@ -46,6 +46,8 @@ import { SkillSetting } from './SkillSetting.js'
 import { RemoteSetting } from './RemoteSetting.js'
 import { LocalModelsSetting } from './LocalModelsSetting.js'
 import { DiagnosticsSetting } from './DiagnosticsSetting.js'
+import { UpdateSetting } from './UpdateSetting.js'
+import { useUpdate } from '../../services/update.js'
 import styles from './Settings.module.css'
 
 /**
@@ -82,6 +84,8 @@ const SettingsContent = ({ onRerunSetup }: { onRerunSetup: () => void }) => {
   const historyImport = useHistoryImport()
   const historyDelete = useHistoryDelete()
   const replacingHistory = useChatStore((state) => state.importingHistory)
+  // 有新版放最上面，没有就放最下面；打开时定好，免得关提醒时整块跳走
+  const [updateAvailable] = useState(() => useUpdate.getState().info?.available === true)
   const historyBusy = historyImport.busy || historyDelete.busy || replacingHistory
   return (
     <>
@@ -114,6 +118,7 @@ const SettingsContent = ({ onRerunSetup }: { onRerunSetup: () => void }) => {
         <div role="tabpanel" className={styles.content}>
           {section === 'general' ? (
             <>
+              {updateAvailable ? <UpdateSetting /> : null}
               <AppearanceSetting />
               <h3 className={appearanceStyles.groupTitle}>{t('settingsGroupPersonal')}</h3>
               <div className={appearanceStyles.group}>
@@ -121,6 +126,7 @@ const SettingsContent = ({ onRerunSetup }: { onRerunSetup: () => void }) => {
                 <LocaleSetting />
                 <UserInstructionsSetting />
               </div>
+              {updateAvailable ? null : <UpdateSetting />}
             </>
           ) : section === 'remote' ? (
             <RemoteSetting />

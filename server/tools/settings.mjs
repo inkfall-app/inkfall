@@ -2,6 +2,7 @@ import { mkdir, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { isAbsolute, parse, resolve } from 'node:path';
 import { validateExecLimits } from './exec-limits.mjs';
+import { MAX_DOC_HOSTS, validDocHosts } from './web-origin.mjs';
 
 // 工具设置：界面上可以改，存在会话库的 settings 表里（键 "tools"），重启后保留。
 // 优先级：环境变量 > 界面上改过的 > 配置文件。被环境变量指定的项在界面上显示为"已固定"。
@@ -25,7 +26,7 @@ export const TOOL_SETTING_ENV = {
   sessionsOnRemote: 'WORKBENCH_TOOLS_SESSIONS_ON_REMOTE'
 };
 const ENV_KEYS = Object.keys(TOOL_SETTING_ENV);
-const KEYS = [...ENV_KEYS, 'userInstructions'];
+const KEYS = [...ENV_KEYS, 'userInstructions', 'webDocHosts'];
 const BOOLEAN_KEYS = ENV_KEYS.filter((key) => key !== 'workspace' && key !== 'webSearch' && key !== 'execTrustedWorkspace');
 const validWebSearch = (value) => value === 'off' || value === 'deepseek';
 export const MAX_USER_INSTRUCTIONS = 4000;
@@ -57,6 +58,7 @@ export function mergeToolSettings(base, stored, env = process.env) {
       const value = stored[key];
       if (key === 'workspace' || key === 'execTrustedWorkspace' ? typeof value === 'string'
         : key === 'userInstructions' ? validUserInstructions(value)
+          : key === 'webDocHosts' ? validDocHosts(value)
           : key === 'webSearch' ? validWebSearch(value) : typeof value === 'boolean') {
         result[key] = value;
       }
@@ -85,6 +87,14 @@ export async function validateToolSettingsPatch(patch, env = process.env, { crea
     if (key === 'webSearch') {
       if (!validWebSearch(value)) throw new ToolSettingsError('webSearch 只能是 off 或 deepseek');
       result.webSearch = value;
+      continue;
+    }
+    if (key === 'webDocHosts') {
+      const hosts = Array.isArray(value) ? [...new Set(value.map((host) => typeof host === 'string' ? host.trim().toLowerCase() : host))] : value;
+      if (!validDocHosts(hosts)) {
+        throw new ToolSettingsError(`每行写一个网站域名，例如 docs.python.org，不带 https:// 和路径，最多 ${MAX_DOC_HOSTS} 个`);
+      }
+      result.webDocHosts = hosts;
       continue;
     }
     if (BOOLEAN_KEYS.includes(key)) {

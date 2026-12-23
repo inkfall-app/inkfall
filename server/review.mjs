@@ -177,7 +177,7 @@ export async function runReview({ job, toolset, remote, profile, contextLength, 
   const reviewToolset = {
     ...toolset,
     tools: pool,
-    ctx: { ...toolset.ctx, signal, skillReads: new Set(), memoryBudget: job.memoryBudget ?? { used: 0, limit: 2 }, execTurn: null, execReading: { outside: [], workspace: true } }
+    ctx: { ...toolset.ctx, signal, skillReads: new Set(), memoryBudget: job.memoryBudget ?? { used: 0, limit: 2 }, execTurn: null, execReading: { outside: [], archived: job.archivedOutside ?? [], workspace: true } }
   };
   const boundary = createUntrustedBoundary(job.sessionId);
   const index = toolset.ctx.skills?.index() || '（还没有技能）';
@@ -282,14 +282,14 @@ export class Reviewer {
   }
 
   /** 工具循环结束时调用。返回是否排上了复盘。 */
-  turnEnded({ sessionId, messages, stats = {}, outside = [], readOnly = false }) {
+  turnEnded({ sessionId, messages, stats = {}, outside = [], archivedOutside = [], readOnly = false }) {
     if (!sessionId || readOnly) return false;
     this.#turns.delete(sessionId);
-    this.#turns.set(sessionId, { messages, outside, reviewed: null });
+    this.#turns.set(sessionId, { messages, outside, archivedOutside, reviewed: null });
     while (this.#turns.size > KEEP_TURNS) this.#turns.delete(this.#turns.keys().next().value);
     const reasons = reviewReasons({ ...stats, userText: lastUserText(messages) });
     if (reasons.length === 0) return false;
-    return this.#enqueue({ sessionId, messages, outside, reasons, attempts: 0 });
+    return this.#enqueue({ sessionId, messages, outside, archivedOutside, reasons, attempts: 0 });
   }
 
   /** 用户点「总结成技能」：用这个对话最近一轮的完整记录。 */
@@ -301,7 +301,7 @@ export class Reviewer {
       throw error;
     }
     const reasons = reviewReasons({ manual: true, userText: lastUserText(turn.messages) });
-    this.#enqueue({ sessionId, messages: turn.messages, outside: turn.outside, reasons, attempts: 0, previous: turn.reviewed });
+    this.#enqueue({ sessionId, messages: turn.messages, outside: turn.outside, archivedOutside: turn.archivedOutside, reasons, attempts: 0, previous: turn.reviewed });
     return this.status(sessionId);
   }
 

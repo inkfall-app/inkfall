@@ -82,7 +82,7 @@ export function archiveStub(id, name, input, length) {
 /**
  * archived：传入一个 Map 表示开启归档——长结果在消息里换成占位，原文放进这个 Map（编号 → 原文）供取回工具使用。
  */
-function assistantWithTools(blocks, archived, boundary, outsideSources) {
+function assistantWithTools(blocks, archived, boundary, outsideSources, archivedSources) {
   const results = new Map();
   const sources = new Map();
   const uses = new Map();
@@ -103,6 +103,7 @@ function assistantWithTools(blocks, archived, boundary, outsideSources) {
       const { content } = result;
       if (archived && content.length > ARCHIVE_MIN_CHARS) {
         archived.set(block.tool_use_id, boundary ? result : content);
+        if (result.outsideSource) archivedSources?.add(result.outsideSource);
         const stub = archiveStub(block.tool_use_id, use.name, use.input, content.length);
         results.set(block.tool_use_id, boundary ? boundary.format({ content: stub }) : stub);
       } else {
@@ -159,7 +160,8 @@ function assistantWithTools(blocks, archived, boundary, outsideSources) {
  *   chat_template_kwargs → 原样带上 chat_template_kwargs
  *   none                 → 不带任何思考开关
  */
-export function toChatCompletions(body, { model, thinkingToggle, archived, boundary, outsideSources }) {
+/** archivedSources：正文已归档、没发给模型的外部资料。改文件和命令不看它，写记忆要看（读过的话已经留在对话里）。 */
+export function toChatCompletions(body, { model, thinkingToggle, archived, boundary, outsideSources, archivedSources }) {
   if (!isObject(body) || !Array.isArray(body.messages)) {
     throw new RemoteInputError('请求体必须是带 messages 数组的 JSON 对象');
   }
@@ -171,13 +173,14 @@ export function toChatCompletions(body, { model, thinkingToggle, archived, bound
   }
   for (const message of body.messages) {
     if (!isObject(message) || (message.role !== 'user' && message.role !== 'assistant')) continue;
+    // 工作台把工具结果存在 assistant 消息里，被剔除结果的来源标记也在那儿，所以两种角色都要看
+    for (const source of message[OUTSIDE_MESSAGE_SOURCES] ?? []) outsideSources?.add(source);
     if (message.role === 'assistant' && Array.isArray(message.content) &&
         message.content.some((block) => block?.type === 'tool_use')) {
-      messages.push(...assistantWithTools(message.content, archived, boundary, outsideSources));
+      messages.push(...assistantWithTools(message.content, archived, boundary, outsideSources, archivedSources));
       continue;
     }
     if (outsideSources && message.role === 'user') {
-      for (const source of message[OUTSIDE_MESSAGE_SOURCES] ?? []) outsideSources.add(source);
       if (Array.isArray(message.content)) {
         for (const block of message.content) {
           const source = urlImageSource(block);

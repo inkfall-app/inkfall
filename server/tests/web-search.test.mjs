@@ -40,7 +40,7 @@ test('web_search uses the web and mode gates and requires a key from the exact p
     [{ remote: { ...REMOTE, apiKey: '' } }, /先在外部接口/],
     [{ readOnly: true }, /只读模式/],
     [{ settings: { web: false } }, /联网工具已关闭/],
-    [{ route: 'direct', settings: { workspace: '.', execFiles: true, execLocal: true } }, /执行回合关闭联网/]
+    [{ route: 'direct', settings: { workspace: '.', execFiles: true, execLocal: true } }, /这个工具暂停使用/]
   ]) {
     const { toolset, requests, call } = fixture(options);
     assert.ok(!toolset.tools.some(({ name }) => name === 'web_search'));

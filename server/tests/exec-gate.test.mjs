@@ -172,17 +172,18 @@ test('云端执行仅在外发目标匹配时披露联网搜索，转发调用�
   assert.ok(names.includes('web_search') && names.includes('call_tool'));
   const search = await invoke(tools, 'web_search', { query: '测试' });
   assert.equal(search.isError, false, search.content);
-  for (const name of ['fetch_url', 'look_at_image', 'mcp_test_echo', 'read_mcp_resource']) {
+  assert.ok(names.includes('fetch_url'));
+  for (const name of ['look_at_image', 'mcp_test_echo', 'read_mcp_resource']) {
     assert.ok(!names.includes(name), name);
-    denied(await invoke(tools, name), /执行回合关闭联网/);
-    denied(await invokeDeferred(tools, name), /执行回合关闭联网/);
+    denied(await invoke(tools, name), /这个工具暂停使用/);
+    denied(await invokeDeferred(tools, name), /这个工具暂停使用/);
   }
   assert.deepEqual(calls, []);
 
   const local = fixture({ config: settings, extraCtx }).tools;
   assert.ok(!local.tools.some(({ name }) => name === 'web_search'));
-  denied(await invoke(local, 'web_search', { query: '测试' }), /执行回合关闭联网/);
-  denied(await invokeDeferred(local, 'web_search', { query: '测试' }), /执行回合关闭联网/);
+  denied(await invoke(local, 'web_search', { query: '测试' }), /这个工具暂停使用/);
+  denied(await invokeDeferred(local, 'web_search', { query: '测试' }), /这个工具暂停使用/);
 
   const history = { messages: [assistant(
     use('search', 'web_search', { query: '测试' }), result('search', '历史搜索结果'),

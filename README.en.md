@@ -46,8 +46,9 @@ Bring your own model to read a project, edit files and run commands. Review edit
 ## Data and permissions
 
 - With the bundled backend, the desktop app stores chats, settings and memories in the `data` folder under the app’s user data directory. Cloud providers receive the conversation and file content included in requests. Supervisor mode also uses a cloud model.
-- The default command mode requires WSL2 (Ubuntu). Commands run in a workspace copy. New and modified files need approval before import. Some offline commands can run automatically. Trusted mode executes commands directly on your machine.
+- Once you pick a working folder during first-run setup, commands from cloud models **run directly on your machine, not in a sandbox**. Each program asks the first time it is used in a chat; deleting, pushing and other risky actions ask every time. Local models can't edit files or run commands by default. For isolation, switch to WSL2 mode in Settings → Tools: commands run in a copy of the workspace and new or modified files come back only after you approve them. This needs WSL2 (Ubuntu).
 - Hands-off mode can approve writes and commands for the current chat. Keep manual approvals enabled for unfamiliar projects. Some backend messages are still in Chinese.
+- The model can read web pages and edit files in the same turn. Once it has read your files, addresses it writes itself need your approval, so file content can’t slip out inside a URL. Links you gave it, search results, links found on pages and common documentation sites open directly.
 
 <details>
 <summary>Explore all features</summary>
@@ -55,7 +56,7 @@ Bring your own model to read a project, edit files and run commands. Review edit
 - **Local models**: starts and stops llama.cpp's `llama-server`. The settings page estimates whether each model fits your GPU and how to place it, using the same algorithm as `llama-server --fit` (for MoE models it suggests how many expert layers to keep in RAM). It records real generation speed while running, and can run `llama-bench` on demand.
 - **Remote APIs**: connect several OpenAI-compatible services at once (DeepSeek, OpenAI, OpenRouter, SiliconFlow, Qwen/DashScope, Kimi, Zhipu GLM, Ollama, LM Studio or a custom URL) and switch between them from the model menu in the input box. When the balance runs out, the error links straight to that provider's top-up page (built in for official providers, detected for one-api / new-api relays, or set by you).
 - **Tools**: list folders, read, search and write files, read web pages, web search, search past chats.
-- **Running commands**: by default in a copy of the workspace inside WSL2; new and changed files come back only after you approve them. Offline commands with default memory run without asking (configurable). You can also run directly on the host (trusted mode).
+- **Running commands**: after first-run setup they run directly on the host (trusted mode), asking first for new programs and risky actions. You can switch to a copy of the workspace inside WSL2, where new and changed files come back only after you approve them and offline commands with default memory run without asking (configurable).
 - **MCP**: local (stdio) and remote (HTTP / SSE) servers, both protocol generations, OAuth sign-in, resources, prompts, elicitation and sampling. Plugins and hooks too.
 - **Attachments**: images, text, code and spreadsheets; PDFs are turned into text (page images for scans), and Word, Excel, PowerPoint and EPUB files are converted to text in the page before sending.
 - **Talk while it works**: what you add while the model is working reaches it before its next step, without waiting for the reply to finish; or queue it for after the turn.
@@ -66,6 +67,7 @@ Bring your own model to read a project, edit files and run commands. Review edit
 - **Fixed tasks**: turn a routine into fixed steps that a local model follows; the model can also propose one, which you adopt, edit or ignore.
 - **Long chats**: early turns are compacted automatically when the context fills up (or on demand); summaries can be viewed and undone. With many tool calls you get a check-in every 64 calls, and can pause anytime to ask for a progress report.
 - **Guard rails**: repeated calls and loops are stopped; quoted local file contents and table figures in answers are checked against the source; each question has a call budget; outside content read by tools is wrapped as "this is outside material" before the model sees it; in chats that read outside content, each long-term memory write needs your approval; the backend only accepts requests from its own page.
+- **New version notice**: asks GitHub for the latest version once a day and shows a small dot next to Settings when there is one. Nothing is downloaded automatically, and you can turn it off in Settings.
 - **Also**: chats stored in local SQLite (full-text search, optional semantic search), private mode, import/export, a diagnostics page, a warm theme with custom wallpapers, and a desktop app (Electron).
 
 > How well the guard rails work depends heavily on the model; results may differ with another model.

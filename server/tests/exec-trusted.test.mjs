@@ -166,7 +166,9 @@ test('工具集：信任模式下命令说明换成本机版，执行回合不�
   assert.equal(trusted.reasonFor({ name: 'fetch_url', group: 'web', capability: 'network' }), null);
   const sandbox = toolsetFor(false);
   assert.match(sandbox.tools.find((tool) => tool.name === 'run_command').description, /WSL2/);
-  assert.equal(sandbox.reasonFor({ name: 'fetch_url', group: 'web', capability: 'network' }), '执行回合关闭联网和 MCP 工具');
+  assert.equal(sandbox.reasonFor({ name: 'fetch_url', group: 'web', capability: 'network' }), null);
+  assert.equal(sandbox.ctx.webGated && trusted.ctx.webGated, true);
+  assert.match(sandbox.reasonFor({ name: 'other', group: 'web', capability: 'network' }), /这个工具暂停使用/);
 });
 
 // ---- 真实子进程 ----

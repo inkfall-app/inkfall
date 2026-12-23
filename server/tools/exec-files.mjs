@@ -6,6 +6,7 @@ import { validId } from '../sessions/store.mjs';
 import { ToolError } from './files.mjs';
 import { fileDiff } from './exec-diff.mjs';
 import { ExecGrants, fileGrantScope } from './exec-grants.mjs';
+import { runsByItself } from './exec-danger.mjs';
 import { ExecJournal } from './exec-journal.mjs';
 import { DEFAULT_EXEC_LIMITS } from './exec-limits.mjs';
 import {
@@ -174,59 +175,58 @@ export class ExecFiles {
       if (signal.aborted || !this.active.has(binding.turn)) throw new ToolError('执行操作已取消');
     };
     // sandboxSafe：断网、默认内存的隔离命令。碰不到真实文件也连不了网，按设置直接放行（写回另有确认）
-    const approve = async (info, approvalSignal, scope, autoEligible = true, { sandboxSafe = false } = {}) => {
+    const approve = async (info, approvalSignal, scope, autoEligible = true, { sandboxSafe = false, writePaths = [] } = {}) => {
       guard();
       const outside = ctx.execReading?.outside ?? [];
       const grant = ctx.execGrantBinding;
       const available = (binding.route === 'remote' || (binding.route === 'direct' && ctx.execLocalGrants === true)) && scope && !outside.length && grant && ctx.getExecGrantPolicy?.() === grant.policy;
+      const release = grant && scope && autoEligible && ctx.getExecGrantPolicy?.() === grant.policy
+        ? this.grants.release(grant.session, grant.policy) : null;
+      // 读过外部资料后不能按会话放行，但改文件可以「这一轮都允许」（2026-12-22 用户定）。
+      // 命令、会被自动执行的文件不算；本机模型没开会话授权时照旧每次都问。
+      const canGrant = grant && ctx.getExecGrantPolicy?.() === grant.policy &&
+        (binding.route === 'remote' || ctx.execLocalGrants === true || release);
+      const turnGrant = Boolean(outside.length && canGrant && writePaths.length && !writePaths.some(runsByItself));
       const card = {
         ...info,
         ...(binding.outbound ? { outbound: binding.outbound } : {}),
         ...(available ? { sessionGrant: scope } : {}),
+        ...(turnGrant ? { turnGrant: true } : {}),
         ...(outside.length
           ? { outsideSources: outside.slice(0, 5), outsideRemaining: Math.max(0, outside.length - 5) }
           : ctx.execReading?.workspace ? { readWorkspace: true } : {})
       };
-      if (sandboxSafe && ctx.execAutoOffline === true && !outside.length) {
+      const auto = (result, extra = {}) => {
         if (approvalSignal.aborted) return 'cancelled';
-        const { sessionGrant: _, ...preview } = card;
-        ctx.mcpSend?.({ ...preview, type: 'x_approval', id: `apr_${randomUUID()}`, autoApproved: true, sandboxAuto: true });
+        const { sessionGrant: _, turnGrant: __, ...preview } = card;
+        ctx.mcpSend?.({ ...preview, type: 'x_approval', id: `apr_${randomUUID()}`, autoApproved: true, ...extra });
         try {
-          ctx.store?.logToolCall?.({ kind: 'auto-approved', name: info.tool, result: 'sandbox-offline', sessionId: binding.session });
+          ctx.store?.logToolCall?.({ kind: 'auto-approved', name: info.tool, result, sessionId: binding.session });
         } catch {
           console.error('自动审批日志写入失败');
         }
         return 'once';
-      }
+      };
+      if (sandboxSafe && ctx.execAutoOffline === true && !outside.length) return auto('sandbox-offline', { sandboxAuto: true });
       // 放手模式：可授权的操作当作已授权；对话里有外部资料且用户没选「本对话信任」时暂停，照常询问
-      const release = grant && scope && autoEligible && ctx.getExecGrantPolicy?.() === grant.policy
-        ? this.grants.release(grant.session, grant.policy) : null;
       if (release && (!outside.length || release.trustOutside)) {
-        if (approvalSignal.aborted) return 'cancelled';
-        const { sessionGrant: _, ...preview } = card;
-        ctx.mcpSend?.({ ...preview, type: 'x_approval', id: `apr_${randomUUID()}`, autoApproved: true, release: true });
-        this.grants.notePaused(grant.session, []);
-        ctx.releaseLog?.push(describeApproval(info, ctx.workspace));
-        try {
-          ctx.store?.logToolCall?.({ kind: 'auto-approved', name: info.tool, result: 'release', sessionId: binding.session });
-        } catch {
-          console.error('自动审批日志写入失败');
+        const result = auto('release', { release: true });
+        if (result === 'once') {
+          this.grants.notePaused(grant.session, []);
+          ctx.releaseLog?.push(describeApproval(info, ctx.workspace));
         }
-        return 'once';
+        return result;
       }
       if (release) this.grants.notePaused(grant.session, outside);
-      if (available && autoEligible && this.grants.matches(grant, scope)) {
-        if (approvalSignal.aborted) return 'cancelled';
-        const { sessionGrant: _, ...preview } = card;
-        ctx.mcpSend?.({ ...preview, type: 'x_approval', id: `apr_${randomUUID()}`, autoApproved: true });
-        try {
-          ctx.store?.logToolCall?.({ kind: 'auto-approved', name: info.tool, result: 'auto-approved', sessionId: binding.session });
-        } catch {
-          console.error('自动审批日志写入失败');
-        }
+      if (turnGrant && binding.turnWrites === grant.policy) return auto('turn-grant');
+      if (available && autoEligible && this.grants.matches(grant, scope)) return auto('auto-approved');
+      const decision = await ctx.approve(card, approvalSignal);
+      if (decision === 'allow_turn') {
+        if (!turnGrant || approvalSignal.aborted || ctx.getExecGrantPolicy() !== grant.policy) return 'cancelled';
+        guard();
+        binding.turnWrites = grant.policy;
         return 'once';
       }
-      const decision = await ctx.approve(card, approvalSignal);
       if (decision !== 'allow_session') return decision;
       if (!available || approvalSignal.aborted || ctx.getExecGrantPolicy() !== grant.policy) return 'cancelled';
       guard();
@@ -432,7 +432,7 @@ export class ExecFiles {
         server: '工作区文件', tool: action, allowAlways: false, toolCallId: ctx.toolCallId, session: binding.session,
         fileChange: { path: target.full, diff, added, removed },
         ...(target.missing.length ? { directories: target.missing } : {})
-      }, signal, fileGrantScope([target.rel], target.missing));
+      }, signal, fileGrantScope([target.rel], target.missing), true, { writePaths: [target.rel] });
       if (decision !== 'once') {
         const status = decision === 'timeout' ? '审批超时' : decision === 'deny' ? '用户拒绝' : '操作已取消';
         return { content: status, isError: true, denied: decision };

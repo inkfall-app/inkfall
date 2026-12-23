@@ -1,6 +1,7 @@
 import { BlockedError, fileTools, ToolError } from './files.mjs';
 import { categoryProjector, localDiscoveryPolicy } from './discovery-policy.mjs';
 import { searchInput, webSearchProblem, webTools } from './web.mjs';
+import { DEFAULT_DOC_HOSTS } from './web-origin.mjs';
 import { memoryTools } from './memory.mjs';
 import { skillTools } from './skills.mjs';
 import { reciprocalRankFusion } from '../semantic.mjs';
@@ -232,7 +233,7 @@ function metaTools(deferred, reasonFor, capabilityOf, command) {
  */
 export function buildToolset({
   config, store, route, profile, sessionId = null, semantic = null, mcp = null,
-  images = [], uploads = null, vision = null, ocr = null, skills = null, extraTools = [], extraCtx = {},
+  webOrigins, images = [], uploads = null, vision = null, ocr = null, skills = null, extraTools = [], extraCtx = {},
   readOnly = false, modeSignal, getRoute = () => route, execFiles, execScope = execFiles?.scope.signal, execWsl,
   execRemote = true, remoteExecSignal, remote = config.remote,
   localModel, getLocalModel = () => localModel, localRunCurrent = () => true, discoveryPolicy = localDiscoveryPolicy
@@ -286,6 +287,9 @@ export function buildToolset({
   }
   const execEnabled = (route === 'direct' ? config.tools.execLocal === true : Boolean(ctx.outbound)) &&
     (config.tools.execFiles || config.tools.execCommand) && Boolean(config.tools.workspace);
+  ctx.webGated = execEnabled;
+  ctx.webOrigins = webOrigins;
+  ctx.webDocHosts = config.tools.webDocHosts ?? DEFAULT_DOC_HOSTS;
   const blockAll = !profile.capabilities.tools ? (profile.toolBlockReason ?? '当前模型档案没有开启工具能力')
     : null;
   const capabilityOf = (tool) => tool.capability === 'vision'
@@ -323,8 +327,10 @@ export function buildToolset({
     }
     const execSearch = execEnabled && route === 'remote' && tool.name === 'web_search';
     // 信任模式下命令本身就能联网，执行回合不再暂停联网和 MCP；读外部资料后照样降权。
-    if (!history && execEnabled && !ctx.execTrusted && !execSearch && (capability === 'network' || capability === 'mcp')) {
-      return '执行回合关闭联网和 MCP 工具';
+    // fetch_url 不暂停：模型自己写的网址由 web-origin.mjs 逐个把关（信任模式同样适用）。
+    if (!history && execEnabled && !ctx.execTrusted && !execSearch && tool.name !== 'fetch_url' &&
+        (capability === 'network' || capability === 'mcp')) {
+      return '能改文件或跑命令时，这个工具暂停使用';
     }
     if (tool.name === 'recall_tool_result' && settings.archiveResults === false) return '工具结果归档已关闭';
     if (tool.group === 'skills' && !skills) return '技能库不可用';

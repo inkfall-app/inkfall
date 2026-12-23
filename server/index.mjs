@@ -13,6 +13,7 @@ import { serveSupervisor } from './supervisor.mjs';
 import { handleRemoteSettingsApi, readSavedRemote } from './remote-settings.mjs';
 import { enableSecretEncryption } from './secret-box.mjs';
 import { handleSetupApi } from './local-settings.mjs';
+import { handleUpdateApi, UpdateChecker } from './update-check.mjs';
 import { handleDiagnosticsApi } from './diagnostics.mjs';
 import { createRuntimeConfig, saveRouteSettings, validateRouteSettings } from './route-settings.mjs';
 import { buildToolset, describeToolset } from './tools/registry.mjs';
@@ -104,6 +105,7 @@ const ocr = new WindowsOcr();
 // MCP（设计 10）：服务管理和调用审批
 let mcpManager;
 let approvals;
+let updateChecker;
 let chatMode;
 let execFiles;
 let execWsl;
@@ -478,6 +480,12 @@ async function handleApi(req, res, url, config, rawPath) {
       sendJson(res, out.status, out.json, { 'cache-control': 'no-store', ...out.headers });
       return;
     }
+  }
+
+  if (pathname === '/api/update' || pathname === '/api/update/check') {
+    const out = await handleUpdateApi(req.method, pathname, body, updateChecker);
+    sendJson(res, out.status, out.json, { 'cache-control': 'no-store', ...out.headers });
+    return;
   }
 
   if (pathname === '/api/diagnostics' || pathname.startsWith('/api/diagnostics/fix/')) {
@@ -1087,7 +1095,7 @@ async function handleRequest(req, res, config) {
               localRunCurrent: () => runToken !== undefined && manager.runToken === runToken &&
                 manager.status().state === 'running',
               semantic: semanticIndex, mcp: mcpManager,
-              images: meta.images ?? [], uploads: uploadStore,
+              webOrigins: meta.webOrigins, images: meta.images ?? [], uploads: uploadStore,
               vision: visionService, skills: skillLibrary, ocr
             });
           },
@@ -1421,6 +1429,7 @@ async function main() {
     // 加载本机看图模型前看剩余显存
     vram: queryVram
   });
+  updateChecker = new UpdateChecker({ store: sessionStore });
   approvals = new ApprovalHub();
   chatMode = new ChatModeGate(approvals, (session, options) => execFiles.grants.clear(session, options));
   semanticIndex = new SemanticIndex({

@@ -25,7 +25,7 @@ import { ToolLog } from './ToolLog.js'
 import page from './SettingsPage.module.css'
 import styles from './ToolsSetting.module.css'
 
-type SwitchKey = Exclude<keyof ToolSettings, 'workspace' | 'userInstructions' | 'execLimits' | 'execTrustedWorkspace'>
+type SwitchKey = Exclude<keyof ToolSettings, 'workspace' | 'userInstructions' | 'execLimits' | 'execTrustedWorkspace' | 'webDocHosts'>
 type SwitchItem = { key: SwitchKey; label: TranslationKey; hint: TranslationKey }
 
 // 模型能做什么
@@ -111,6 +111,32 @@ const DependencyEnvironment = ({ workspace, revision, disabled }: { workspace: s
       {current?.overLimit ? <p className={styles.error} role="status">{t('toolsExecEnvOverLimit')}</p> : null}
       {error ? <p className={styles.error} role="alert">{error}</p> : null}
     </>
+  )
+}
+
+const DocHosts = ({ saved, disabled, onSave }: { saved: string[]; disabled: boolean; onSave: (hosts: string[]) => void }) => {
+  const t = useTranslate()
+  const text = saved.join('\n')
+  const [draft, setDraft] = useState(text)
+  useEffect(() => setDraft(text), [text])
+  const hosts = draft.split(/\s+/).filter(Boolean)
+  return (
+    <details className={page.fold}>
+      <summary>{t('toolsDocHosts')}</summary>
+      <form onSubmit={(event) => {
+        event.preventDefault()
+        onSave(hosts)
+      }}>
+        <p id="tools-doc-hosts-hint" className={page.subWrap}>{t('toolsDocHostsHint')}</p>
+        <textarea className={clsx(page.input, page.textarea)} aria-label={t('toolsDocHosts')} aria-describedby="tools-doc-hosts-hint"
+          rows={6} spellCheck={false} value={draft} disabled={disabled} onChange={(event) => setDraft(event.target.value)} />
+        <div className={page.actions}>
+          <button type="submit" className={clsx(page.button, page.primary)} disabled={disabled || hosts.join('\n') === text}>
+            {t('toolsWorkspaceSave')}
+          </button>
+        </div>
+      </form>
+    </details>
   )
 }
 
@@ -244,7 +270,10 @@ export const ToolsSetting = () => {
       ) : null}
 
       <h3 className={page.groupTitle}>{t('toolsGroupAbilities')}</h3>
-      <div className={page.group}>{abilitySwitches.map(switchRow)}</div>
+      <div className={page.group}>
+        {abilitySwitches.map(switchRow)}
+        {info.settings.web ? <DocHosts saved={info.settings.webDocHosts} disabled={busy} onSave={(webDocHosts) => void apply({ webDocHosts })} /> : null}
+      </div>
 
       <h3 className={page.groupTitle}>{t('toolsWorkspace')}</h3>
       <div className={page.group}>

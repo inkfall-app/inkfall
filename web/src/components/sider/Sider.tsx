@@ -20,6 +20,7 @@ import { IconButton } from '../base/IconButton.js'
 import { Modal } from '../base/Modal.js'
 import { showToast } from '../base/toastState.js'
 import { openModelDialog } from '../model/modelDialogState.js'
+import { useUpdate } from '../../services/update.js'
 import { openSettings } from '../settings/settingsDialogState.js'
 import { closeMobileSider, useMobileSider } from './mobileSiderState.js'
 import { openPluginPanelDrawer, usePluginPanelDrawer } from './pluginPanelDrawerState.js'
@@ -63,6 +64,27 @@ const SupervisorEntry = () => {
         <NavIconSupervisor />
       </span>
       <span className={styles.settingsLabel}>{t('supervisorEntry')}</span>
+    </button>
+  )
+}
+
+/** 有没看过的新版本时亮一个小点；在设置里看到提示后就灭 */
+const SettingsEntry = () => {
+  const t = useTranslate()
+  const fresh = useUpdate(({ info, seen }) => info?.available === true && info.latest !== seen)
+  return (
+    <button
+      type="button"
+      className={styles.settings}
+      aria-label={fresh ? `${t('settings')}: ${t('updateDot')}` : undefined}
+      title={fresh ? t('updateDot') : undefined}
+      onClick={() => openSettings('general')}
+    >
+      <span className={styles.settingsIcon}>
+        <IconSettingsOutline16 />
+      </span>
+      <span className={styles.settingsLabel}>{t('settings')}</span>
+      {fresh ? <span className={styles.modelStatusDot} data-state="external" aria-hidden="true" /> : null}
     </button>
   )
 }
@@ -264,12 +286,7 @@ export const Sider = ({ mobile = false }: { mobile?: boolean }) => {
       <div className={clsx(styles.bottom, styles.modelBottom)}>
         <SupervisorEntry />
         <ModelEntry />
-        <button type="button" className={styles.settings} onClick={() => openSettings('general')}>
-          <span className={styles.settingsIcon}>
-            <IconSettingsOutline16 />
-          </span>
-          <span className={styles.settingsLabel}>{t('settings')}</span>
-        </button>
+        <SettingsEntry />
       </div>
       {deleting ? (
         <Modal
