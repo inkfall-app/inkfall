@@ -18,7 +18,7 @@ const stubs = {
   'chat/toolProgress.js': 'export const readToolProgress=()=>null,updateToolProgress=x=>x',
   'services/tools.js': 'export const refreshTools=()=>{},canUseLocalTask=()=>false,useToolsInfo={getState:()=>({info:null,failed:false})}',
   'services/workbench.js':
-    'export const refreshCurrentProfile=()=>{},useWorkbench={getState:()=>({profile:{capabilities:{contextLength:globalThis.__contextLength??0}}})}',
+    'export const refreshCurrentProfile=()=>{},prepareProfile=async()=>{globalThis.__prepare?.()},useWorkbench={getState:()=>({profile:{capabilities:{contextLength:globalThis.__contextLength??0}}})}',
   'services/attachments.js':
     'export const cancelUpload=()=>{},describeUploadError=()=>({}),uploadAttachment=()=>{},useUploads={getState:()=>({tasks:{}})},isImage=()=>false,resolveMimeType=()=>"",validateFiles=()=>null',
   'services/settings.js':
@@ -760,6 +760,26 @@ test('压缩：超过阈值时先发压缩请求，再发带总结的正式请�
   } finally {
     globalThis.__contextLength = 0
     globalThis.__autoCompact = undefined
+  }
+})
+
+test('压缩：长对话发送前核对到实际上下文更小，按实际的压缩；短对话不核对', async () => {
+  let asked = 0
+  globalThis.__contextLength = 1_000_000 // 档案里的估计
+  globalThis.__prepare = () => { asked++; globalThis.__contextLength = 2000 }
+  try {
+    const id = await longSession()
+    const short = asked
+    globalThis.__contextLength = 1_000_000
+    await ask(id, '丁'.repeat(6000))
+    assert.equal(asked, short + 1)
+    assert.equal(sent.at(-1).x_workbench.compact, true)
+    chat.stopReply(id)
+    await drain()
+    await drain()
+  } finally {
+    globalThis.__contextLength = 0
+    globalThis.__prepare = undefined
   }
 })
 

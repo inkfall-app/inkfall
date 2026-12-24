@@ -5,6 +5,8 @@ export const en = {
   contentCaveat: 'AI-generated, for reference only',
   appTitle: 'Inkfall',
   statusContext: 'Context',
+  statusSmallContext: 'Context too small',
+  statusSmallContextTitle: 'Ollama or LM Studio gives this model only {size} of context. Older messages get dropped and tools may fail. Raise the context length in its settings (32K or more is best), then reload the model.',
   statusContextTitle: 'Context used by the latest request: everything the model read plus its output',
   statusSpeedLabel: 'Output',
   statusSpeed: '{speed} tok/s',

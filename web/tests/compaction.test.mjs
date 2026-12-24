@@ -22,7 +22,7 @@ registerHooks({
   },
 })
 const { toRequestMessages, SUMMARY_HEADER, renderSummary } = await import(new URL('services/chat/reply.ts', here))
-const { planCompaction, roundsToTranscript, splitTranscript, SUMMARY_PROMPT, CHARS_PER_TOKEN, buildContextSummary } =
+const { planCompaction, roundsToTranscript, splitTranscript, SUMMARY_PROMPT, CHARS_PER_TOKEN, buildContextSummary, measuredContext } =
   await import(new URL('services/chat/compaction.ts', here))
 
 const user = (id, content, extra = {}) => ({ id, role: 'user', content, files: [], createdAt: 0, ...extra })
@@ -336,4 +336,15 @@ test('拒答轮压缩时，提问和补充都进「用户原话」', () => {
   const summary = buildContextSummary(plan, '理解', 'm', true, 1)
   assert.ok(summary.userQuotes.includes('原问题'))
   assert.ok(summary.userQuotes.includes('只看 A'))
+})
+
+test('本机 Ollama 截断后虚报的用量不当真；云端接口和正常用量照报的算', () => {
+  const session = (chars, input_tokens) => {
+    const messages = rounds(4, chars)
+    messages.at(-1).usage = { input_tokens, output_tokens: 0, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 }
+    return { id: 's', title: '', messages, createdAt: 0, updatedAt: 0 }
+  }
+  assert.ok(measuredContext(session(4000, 52), true) > 20000, '32000 字只报 52：按字数估算')
+  assert.equal(measuredContext(session(4000, 52), false), 52)
+  assert.equal(measuredContext(session(4000, 8000), true), 8000, '英文 4 字 1 个 token 是正常用量')
 })

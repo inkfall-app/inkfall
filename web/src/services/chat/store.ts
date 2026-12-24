@@ -21,9 +21,11 @@ import {
 } from './drafts.js'
 import { createLatestReminder } from './latestReminder.js'
 import { addNote, hasPendingNote, postNote, queueNote, settleAction, takeNote, takeQueuedText, usePendingNote } from '../pendingNote.js'
+import { bilingual } from '../../i18n/index.js'
 import {
   buildContextSummary,
   chunkChars,
+  estimateTokens,
   measuredContext,
   planCompaction,
   roundsToTranscript,
@@ -31,7 +33,7 @@ import {
   summaryRequest,
   type CompactionPlan,
 } from './compaction.js'
-import { useWorkbench } from '../workbench.js'
+import { prepareProfile, useWorkbench } from '../workbench.js'
 import { canUseLocalTask, useToolsInfo } from '../tools.js'
 import { claimDraftTask, getTask, holdTaskContinuation, noteTaskResult, pauseTask, resetTasks, saveTask, startTaskTurn } from './localTask.js'
 import {
@@ -1301,7 +1303,7 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
       try {
         if (unknownLocal) {
           preparing = false
-          throw new Error('本机工具能力暂时无法核实。已暂停固定任务，这次没有请求模型。请检查任务和工具上限后再发送。')
+          throw new Error(bilingual('本机工具能力暂时无法核实。已暂停固定任务，这次没有请求模型。请检查任务和工具上限后再发送。', 'Can’t check local tools right now. The pinned task was paused and nothing was sent to the model. Check the task and tool limit, then send again.'))
         }
         let prepared = await prepareFiles(sessionId, request, controller.signal)
         preparing = false
@@ -1336,14 +1338,14 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
         controller.signal.throwIfAborted()
         if (localTask) {
           if (getTask(sessionId).plan !== planAtSend) {
-            throw new Error('准备消息时任务已更改，这次没有请求模型。请核对任务后重新发送。')
+            throw new Error(bilingual('准备消息时任务已更改，这次没有请求模型。请核对任务后重新发送。', 'The task changed while the message was being prepared. Nothing was sent to the model. Check the task and send again.'))
           }
           if (!canUseLocalTask(useToolsInfo.getState())) {
             pauseTask(sessionId)
-            throw new Error('本机工具能力已变化，无法核实工具上限。已暂停固定任务，这次没有请求模型。')
+            throw new Error(bilingual('本机工具能力已变化，无法核实工具上限。已暂停固定任务，这次没有请求模型。', 'Local tools changed, so the tool limit can’t be checked. The pinned task was paused and nothing was sent to the model.'))
           }
           if (messages.at(-1)?.role !== 'user') {
-            throw new Error('固定任务只随提问发送。请新发一条提问，或先暂停任务再续写原回答。')
+            throw new Error(bilingual('固定任务只随提问发送。请新发一条提问，或先暂停任务再续写原回答。', 'Pinned tasks go with a new message only. Send a new message, or pause the task before continuing the old reply.'))
           }
         }
         const events = streamMessage(
@@ -1489,9 +1491,9 @@ const streamReply = async (sessionId: string, initial: AssistantMessage, request
 
 const COMPACT_FAILED_NOTE: PluginHookText = {
   pluginId: 'inkfall.compact.failed',
-  pluginName: '工作台 · 上下文压缩',
+  pluginName: bilingual('工作台 · 上下文压缩', 'Inkfall · context compaction'),
   hookId: 'beforeSend',
-  text: '压缩没成功，这次发送的是完整对话。',
+  text: bilingual('压缩没成功，这次发送的是完整对话。', 'Compaction failed, so the full chat was sent.'),
 }
 
 const contextLengthNow = () => useWorkbench.getState().profile?.capabilities.contextLength ?? 0
@@ -1562,6 +1564,9 @@ const applyCompaction = async (
   }
 }
 
+/** 历史超过这么多才在发送前核对实际上下文长度（Ollama 最小的默认值是 4096） */
+const PREPARE_TOKENS = 2500
+
 /** 发送前：占用超过阈值就先压缩。停止会照常抛出；其它失败退回发送完整对话。 */
 const autoCompact = async (
   sessionId: string,
@@ -1569,12 +1574,18 @@ const autoCompact = async (
   signal: AbortSignal
 ): Promise<'none' | 'done' | 'failed'> => {
   const session = getSession(sessionId)
-  const contextLength = contextLengthNow()
   if (!session || !useSettings.getState().autoCompact) {
     return 'none'
   }
+  // 本机 Ollama 重启或闲置后，要等模型加载好才知道能装多少；对话短就不必等
+  if (estimateTokens(toRequestMessages(request.history, request.question)) > PREPARE_TOKENS) {
+    await prepareProfile(signal)
+    signal.throwIfAborted()
+  }
+  const contextLength = contextLengthNow()
   const plan = planCompaction(request.history, request.question, {
-    contextLength, measuredTokens: measuredContext(session), force: false,
+    contextLength, force: false,
+    measuredTokens: measuredContext(session, useWorkbench.getState().profile?.serviceContext),
   })
   if (!plan) {
     return 'none'

@@ -3,6 +3,8 @@ export const zh = {
   contentCaveat: '内容由 AI 生成，请仔细甄别',
   appTitle: 'Inkfall',
   statusContext: '上下文',
+  statusSmallContext: '上下文太小',
+  statusSmallContextTitle: 'Ollama 或 LM Studio 只给这个模型留了 {size} 上下文，超出的旧内容会被丢掉，工具也容易出错。请在它的设置里调大上下文长度（建议 32K 以上），再重新加载模型。',
   statusContextTitle: '最近一轮请求占用的上下文：模型读入的全部内容加上它的输出',
   statusSpeedLabel: '输出',
   statusSpeed: '{speed} token/秒',

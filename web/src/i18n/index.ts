@@ -32,3 +32,15 @@ export const useTranslate = () => useSettings((state) => translators[state.local
 
 export const translate = (key: TranslationKey, params?: TranslationParams): string =>
   translators[useSettings.getState().locale](key, params)
+
+/**
+ * 只在一处用到的文字直接写成中英一对，不进字典：tr('中文', 'English')。
+ * 组件里用 useBilingual（跟着语言切换更新），普通函数里用 bilingual。
+ */
+type Pick = (zh: string, en: string) => string
+const pickers: Record<keyof typeof translators, Pick> = {
+  'zh-CN': (zh) => zh,
+  'en-US': (_zh, en) => en,
+}
+export const useBilingual = (): Pick => useSettings((state) => pickers[state.locale])
+export const bilingual: Pick = (zh, en) => pickers[useSettings.getState().locale](zh, en)

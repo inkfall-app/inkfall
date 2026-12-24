@@ -497,6 +497,30 @@ test('round and workspace snapshot quotas, expiry and configurable call limit', 
   error(await capped.call('write_file', write('third')), /最多 2 次/);
 });
 
+test('删除会话：撤销记录和文件备份一起删，文件本身不动；别的会话和写到一半的不受影响', async (t) => {
+  const f = fixture(t);
+  for (const path of ['a', 'b']) f.put(path, 'old!');
+  const first = f.open();
+  ok(await first.approved('edit_file', edit('a')));
+  const { db } = f.exec.journal;
+  const count = () => db.prepare('SELECT COUNT(*) AS n FROM exec_files').get().n;
+  f.exec.forgetSession('someone-else');
+  assert.equal(f.exec.hasChanges(first.id, SESSION), true);
+  // 写到一半的要留到核对完
+  db.prepare("UPDATE exec_files SET pending = '{}'").run();
+  f.exec.forgetSession(SESSION);
+  assert.equal(count(), 1);
+  db.prepare('UPDATE exec_files SET pending = NULL').run();
+  f.exec.forgetSession(SESSION);
+  assert.equal(count(), 0);
+  assert.equal(f.read('a').toString(), 'new!');
+  // 删除时还在收尾的回合：之后写的记录下次清理就没了
+  ok(await f.open().approved('edit_file', edit('b')));
+  assert.equal(db.prepare('SELECT MAX(expires) AS e FROM exec_rounds').get().e, 0);
+  f.exec.journal.sweep();
+  assert.equal(count(), 0);
+});
+
 test('journal reopens interrupted records and classifies a pending commit, a cancelled commit and an external conflict', async (t) => {
   const f = fixture(t);
   const turn = f.open();

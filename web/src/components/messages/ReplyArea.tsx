@@ -1,4 +1,4 @@
-import { useTranslate } from '../../i18n/index.js'
+import { bilingual, useTranslate } from '../../i18n/index.js'
 import clsx from 'clsx'
 import { memo, useEffect, useState, type ReactNode } from 'react'
 import {
@@ -502,12 +502,12 @@ export const SkillUndo = ({ versionId }: { versionId: string }) => {
 }
 
 /** 卡片标题旁的一句话参数：取第一个字符串参数，没有就不显示 */
-const SKILL_ACTIONS: Record<string, string> = { create: '新建', patch: '修改', write_file: '写附件', remove_file: '删附件' }
+const SKILL_ACTIONS: Record<string, [string, string]> = { create: ['新建', 'create'], patch: ['修改', 'edit'], write_file: ['写附件', 'add file'], remove_file: ['删附件', 'remove file'] }
 
 const summarizeInput = (input: Record<string, unknown>) => {
   // skill_manage 第一个参数是 action，只看它不知道改的是哪个技能
   if (typeof input.action === 'string' && typeof input.name === 'string' && input.action in SKILL_ACTIONS) {
-    return `${input.name} · ${SKILL_ACTIONS[input.action]}`
+    return `${input.name} · ${bilingual(...SKILL_ACTIONS[input.action])}`
   }
   const value = Object.values(input).find((item) => typeof item === 'string' && item !== '')
   return typeof value === 'string' ? value : ''

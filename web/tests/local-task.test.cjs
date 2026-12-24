@@ -18,6 +18,8 @@ global.localStorage=storage;
 global.__API_ORIGIN__='/llm';
 global.cancelAnimationFrame=()=>{};
 global.requestAnimationFrame=()=>1;
+const zhText=zh=>zh;
+let uiText=zhText;
 function unit(file,stubs={}){
   const raw=readFileSync(file,'utf8');
   const {code}=swc.transformSync(raw,{filename:file,module:{type:'commonjs'},jsc:{
@@ -26,6 +28,7 @@ function unit(file,stubs={}){
   function local(name){
     if(Object.hasOwn(stubs,name))return stubs[name];
     if(['react','react/jsx-runtime','zustand'].includes(name))return deps(name);
+    if(name.endsWith('/i18n/index.js'))return {useBilingual:()=>uiText,bilingual:(zh,en)=>uiText(zh,en)};
     if(name.endsWith('.module.css'))return {__esModule:true,default:new Proxy({},{get:(_,k)=>k})};
     throw Error('Missing mock '+name);
   }
@@ -46,6 +49,12 @@ check('Local files UI capability gate',tools.canUseLocalTask(allowed)&&
   !tools.canUseLocalTask({...allowed,failed:true})&&
   !tools.canUseLocalTask({info:{route:'remote',localTask:true},failed:false})&&
   !tools.canUseLocalTask({info:{route:'direct'},failed:false}));
+{
+  uiText=(_zh,en)=>en;
+  const box=html(react.createElement(ui.TaskEditor,{original:{...task,goal:'g',steps:['a','b'],confirmed:'c',stop:'s'},draftText:'',locked:false,unsent:false,detail:'d',close(){},apply(){}}));
+  check('English UI has no Chinese',!/[\u4e00-\u9fff]/.test(box)&&!/[\u4e00-\u9fff]/.test(render()));
+  uiText=zhText;
+}
 global.__API_ORIGIN__='https://example.invalid';
 check('Non-local build stays opt-out',!tools.canUseLocalTask(allowed));
 global.__API_ORIGIN__='/llm';

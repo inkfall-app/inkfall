@@ -26,6 +26,7 @@ import { handleExecEnvApi } from './tools/exec-packages.mjs';
 import { ToolError } from './tools/files.mjs';
 import { filterToolHistory } from './tools/history.mjs';
 import { queueUserNote, requestToolPause, runToolLoop } from './tools/loop.mjs';
+import { serviceContext } from './service-context.mjs';
 import { localTaskAvailable } from './tools/local-task.mjs';
 import { forgetSessionNonce } from './tools/untrusted.mjs';
 import { pinnedMemoryText } from './tools/memory.mjs';
@@ -504,6 +505,13 @@ async function handleApi(req, res, url, config, rawPath) {
     const remote = config.remote;
     const local = manager.status();
     const model = route === 'remote' ? remote.model : local.params?.model ?? null;
+    // 长对话发送前要知道实际能装多少；页面关掉或点停止就不等了
+    if (route === 'remote' && searchParams.get('prepare') === '1') {
+      const gone = new AbortController();
+      res.once('close', () => gone.abort());
+      await serviceContext({ baseUrl: remote.baseUrl, model }, { load: gone.signal });
+      if (res.destroyed) return;
+    }
     const profile = await effectiveProfile(profiles, { route, model, remote, local, probeLocalTools });
     sendJson(res, 200, profileStatus(profiles, { route, remote }, local.params, profile));
     return;
@@ -1171,6 +1179,7 @@ async function handleRequest(req, res, config) {
       if (deletedSession && res.statusCode === 204) {
         chatMode.setReadOnly(deletedSession, false);
         execFiles.grants.clear(deletedSession);
+        execFiles.forgetSession(deletedSession);
         forgetSessionNonce(deletedSession);
       }
       if (uploads.length > 0 && res.statusCode < 300) uploadStore.forget(uploads);

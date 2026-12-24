@@ -14,10 +14,13 @@ const src=readFileSync(filename,'utf8')+'\nexport {Progress, Panel};\n';
 const {code}=swc.transformSync(src,{filename,module:{type:'commonjs'},jsc:{
   target:'es2022',parser:{syntax:'typescript',tsx:true},transform:{react:{runtime:'automatic'}}}});
 const exports={};
+const zhPick=(zh)=>zh;
+let pick=zhPick;
 function local(id){
   if(['react','react/jsx-runtime','react-dom'].includes(id))return req(id);
   if(id.endsWith('/supervisor.js'))return service;
   if(id.endsWith('/settingsDialogState.js'))return {openSettings(){throw Error('unexpected')}};
+  if(id.endsWith('/i18n/index.js'))return {useBilingual:()=>pick,bilingual:(zh,en)=>pick(zh,en)};
   if(id.endsWith('/mainView.js'))return {showChat(){throw Error('unexpected')}};
   if(id.endsWith('module.css'))return {__esModule:true,default:new Proxy({},{get:(_,k)=>k})};
   throw Error('unbound '+id);
@@ -31,6 +34,17 @@ test('主管页是整页而不是弹窗，流程条三站在开始前都不亮',
   assert.match(page,/aria-label="协作流程" data-state="idle"/);
   assert.equal((page.match(/data-state="idle"/g)||[]).length,4);
   assert.doesNotMatch(page,/aria-current="step"/);
+});
+test('英文界面里没有中文',()=>{
+  pick=(_zh,en)=>en;
+  try{
+    assert.doesNotMatch(html('SupervisorPage',{}),/[\u4e00-\u9fff]/);
+    const meter={calls:2,input:10,output:5,reported:1};
+    const run={...service.initialRun(),state:'done',usage:{cloud:meter,local:{...meter,calls:0}},
+      steps:[{task:'a',check:'b'},{task:'c',check:'d'}],results:[{ok:true,reads:[1,2],text:'x'}]};
+    const done=service.updateRun({...run,state:'running'},{type:'verification',step:1,verdict:'pass',reason:'fine',quote:'q'});
+    assert.doesNotMatch(html('Progress',{run:{...done,phase:'Done',state:'done'}}),/[\u4e00-\u9fff]/);
+  }finally{pick=zhPick;service.setSupervisorText(zhPick);}
 });
 test('流程条按收到的事件走到规划、执行、复核',()=>{
   const run=service.initialRun();

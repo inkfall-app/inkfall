@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { create } from 'zustand'
+import { bilingual } from '../i18n/index.js'
 
 export type LlamaState = 'stopped' | 'starting' | 'running' | 'external' | 'stopping' | 'error'
 
@@ -72,6 +73,8 @@ export type ProfileInfo = {
     search: boolean
     contextLength: number
   }
+  /** 上下文长度是本机 Ollama、LM Studio 自己报的 */
+  serviceContext?: boolean
 }
 
 type WorkbenchStore = {
@@ -113,6 +116,17 @@ const refreshProfile = async (llama: LlamaStatus | null, force = false) => {
       profileKey = undefined // 下一轮再试
     }
   }
+}
+
+/** 发送长对话前核对实际上下文长度；本机 Ollama 没加载模型时会先加载，可能要等一会儿。失败就沿用现有的。 */
+export const prepareProfile = async (signal: AbortSignal) => {
+  const sequence = ++profileRequest
+  try {
+    const body: unknown = await (await request('/api/profile?prepare=1', { signal })).json()
+    if (sequence === profileRequest && isRecord(body) && isRecord(body.profile)) {
+      useWorkbench.setState({ profile: body.profile as ProfileInfo })
+    }
+  } catch { /* 停止或没连上：由后面的请求处理 */ }
 }
 
 export const refreshCurrentProfile = () => refreshProfile(useWorkbench.getState().status, true)
@@ -186,7 +200,7 @@ let operationError: string | null = null
 
 const runOperation = async (path: string, params?: StartLlamaParams): Promise<void> => {
   if (useWorkbench.getState().busy) {
-    throw new Error('上一个操作还没完成')
+    throw new Error(bilingual('上一个操作还没完成', 'The previous action is still running'))
   }
 
   useWorkbench.setState({ busy: true })

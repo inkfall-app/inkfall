@@ -1,3 +1,4 @@
+import { serviceContext } from './service-context.mjs';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { remoteSupportsTools } from './remote.mjs';
@@ -225,9 +226,11 @@ export function publicProfile(profile, contextLength) {
   if (Number.isSafeInteger(contextLength) && contextLength > 0) {
     capabilities.contextLength = Math.min(capabilities.contextLength, contextLength);
   }
+  // serviceContext：长度是本机服务报的，太小时页面提示去那边调大
   return {
     id: profile.id,
-    capabilities
+    capabilities,
+    ...(profile.serviceContext ? { serviceContext: true } : {})
   };
 }
 
@@ -269,7 +272,10 @@ export function createLocalToolProbe(config, getLocalStatus) {
 }
 
 export async function effectiveProfile(profiles, { route, model, remote, local, probeLocalTools }) {
-  const profile = matchProfile(profiles, model);
+  let profile = matchProfile(profiles, model);
+  // 本机的 Ollama、LM Studio 自己说了实际长度，就以它为准，档案里的只是估计
+  const contextLength = route === 'remote' ? await serviceContext({ baseUrl: remote?.baseUrl, model }) : null;
+  if (contextLength) profile = { ...profile, serviceContext: true, capabilities: { ...profile.capabilities, contextLength } };
   if (profile.id !== 'generic') return profile;
   const tools = route === 'remote'
     ? Boolean(remote?.configured && remoteSupportsTools(remote))

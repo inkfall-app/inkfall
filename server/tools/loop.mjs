@@ -94,16 +94,23 @@ function pauseNote() {
 
 /** 工具次数每到这么多次提示一次（不截断，用户可以点暂停） */
 export const TOOL_NOTICE_EVERY = 64;
-// 进行中的回合：会话 id → { id, paused, localTask }。暂停只对当前回合有效，回合结束就删掉。
+// 进行中的回合：会话 id → 按开始先后排的 [{ id, paused, localTask }]。同一段对话开在两个窗口里时会有不止一个。
+// 暂停只对当前回合有效，回合结束就删掉。
 const activeTurns = new Map();
+/** 给了编号就找那一个，没给就找最近开始的；会话没有进行中的回合时返回 null，编号对不上返回 undefined。 */
+function findTurn(sessionId, turnId) {
+  const turns = activeTurns.get(sessionId);
+  if (!turns) return null;
+  return turnId === undefined ? turns.at(-1) : turns.find((turn) => turn.id === turnId);
+}
 /**
  * 用户点「暂停」，模型下一次要调工具时改为收尾。turnId 是提示事件里带的回合编号，对不上说明请求是上一回合的。
  * 返回 'ok' 已记下；'none' 没有进行中的回答；'stale' 回合已经换了；'task' 固定任务进行中（由任务栏暂停，这里不管）。
  */
 export function requestToolPause(sessionId, turnId) {
-  const turn = activeTurns.get(sessionId);
-  if (!turn) return 'none';
-  if (turnId !== undefined && turnId !== turn.id) return 'stale';
+  const turn = findTurn(sessionId, turnId);
+  if (turn === null) return 'none';
+  if (!turn) return 'stale';
   if (turn.localTask) return 'task';
   turn.paused = true;
   return 'ok';
@@ -117,9 +124,9 @@ export { USER_NOTE_PREFIX, userNoteText } from './user-note.mjs';
  * 返回 'ok' 已记下；'none' 没有进行中的回答；'stale' 回合已经换了；'closing' 已经在收尾（暂停、次数用完），由前端排到下一轮。
  */
 export function queueUserNote(sessionId, turnId, note) {
-  const turn = activeTurns.get(sessionId);
-  if (!turn) return 'none';
-  if (turnId !== turn.id) return 'stale';
+  const turn = findTurn(sessionId, turnId ?? '');
+  if (turn === null) return 'none';
+  if (!turn) return 'stale';
   if (turn.closing || turn.paused) return 'closing';
   turn.notes.push({ id: note.id, text: note.text });
   return 'ok';
@@ -405,7 +412,7 @@ export async function runToolLoop(body, req, res, {
   let limitReached = '';
   let pausedByUser = false;
   const turnState = { id: randomBytes(6).toString('hex'), paused: false, localTask: Boolean(localTask), notes: [], closing: false };
-  if (sessionId) activeTurns.set(sessionId, turnState);
+  if (sessionId) activeTurns.set(sessionId, [...(activeTurns.get(sessionId) ?? []), turnState]);
   let requestedCalls = 0;
   let resultChars = 0;
   let stopReason = 'end_turn';
@@ -852,7 +859,9 @@ export async function runToolLoop(body, req, res, {
     if (!taskValid()) return taskRevoked();
     fail(502, error.message, error instanceof RemoteStreamInterrupted ? 'stream_interrupted' : 'api_error');
   } finally {
-    if (activeTurns.get(sessionId) === turnState) activeTurns.delete(sessionId);
+    const others = (activeTurns.get(sessionId) ?? []).filter((turn) => turn !== turnState);
+    if (others.length) activeTurns.set(sessionId, others);
+    else activeTurns.delete(sessionId);
     execTurn?.dispose();
     turnReceipts.end(receiptBlocks);
     req.off('aborted', cancel);

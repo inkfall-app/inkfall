@@ -1,13 +1,16 @@
 import clsx from 'clsx'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import { compactSession, useChatStore } from '../../services/chat/store.js'
 import { setAutoCompact, useSettings } from '../../services/settings.js'
 import { Menu } from '../base/Menu.js'
 import { lastFinishedReply, MANUAL_MIN_RATIO, measuredContext } from '../../services/chat/compaction.js'
 import type { Session } from '../../services/chat/types.js'
-import { useWorkbench } from '../../services/workbench.js'
+import { refreshCurrentProfile, useWorkbench } from '../../services/workbench.js'
 import styles from './StatusBar.module.css'
+
+/** 本机服务给的上下文不到这么多时提醒：带上工具说明后，几轮就满了 */
+const SMALL_CONTEXT = 16384
 
 /** 128K 这类上限按 1024 进位，和启动参数里的写法一致 */
 const formatTokens = (tokens: number) => {
@@ -34,8 +37,14 @@ export const StatusBar = ({ session, streaming, fallback }: {
   const saved = useChatStore((state) => state.lastCheckpoint[session.id])
   const savedAt = useMemo(() => saved ? new Date(saved).toLocaleTimeString([], { hour12: false }) : '', [saved])
   const limit = useWorkbench((state) => state.profile?.capabilities.contextLength ?? null)
+  const small = useWorkbench((state) => state.profile?.serviceContext === true && state.profile.capabilities.contextLength < SMALL_CONTEXT)
+  // 本机服务收到第一条消息才加载模型，回复结束后再核对一次实际长度
+  useEffect(() => {
+    if (!streaming) { void refreshCurrentProfile() }
+  }, [streaming])
   const reply = useMemo(() => lastFinishedReply(session), [session])
-  const context = useMemo(() => measuredContext(session), [session])
+  const serviceContext = useWorkbench((state) => state.profile?.serviceContext)
+  const context = useMemo(() => measuredContext(session, serviceContext), [session, serviceContext])
   const speed = reply?.usage?.output_tokens_per_second
   const percent = context !== null && limit ? Math.min(100, Math.round((context / limit) * 100)) : null
   const compacting = useChatStore((state) => state.compacting[session.id] === true)
@@ -85,6 +94,11 @@ export const StatusBar = ({ session, streaming, fallback }: {
         </button>
           )}
         </Menu>
+      ) : null}
+      {small && limit !== null ? (
+        <span className={clsx(styles.item, styles.warnText)} title={t('statusSmallContextTitle', { size: formatTokens(limit) })}>
+          {t('statusSmallContext')}
+        </span>
       ) : null}
       {streaming ? (
         <span className={styles.item}>

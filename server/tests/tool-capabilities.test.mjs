@@ -74,6 +74,7 @@ test('generic remote retries tool-related 4xx without tools, emits a notice, and
   const port = await listen(t, async (req, res) => {
     const chunks = [];
     for await (const chunk of req) chunks.push(chunk);
+    if (req.url.startsWith('/api/')) return void res.writeHead(404).end(); // 查实际上下文长度
     const body = JSON.parse(Buffer.concat(chunks));
     received.push({ model: body.model, tools: Object.hasOwn(body, 'tools'), choice: Object.hasOwn(body, 'tool_choice') });
     if (body.model === 'bad-input' || body.model === 'bad-server' || body.model === 'retry-fails' || body.tools) {

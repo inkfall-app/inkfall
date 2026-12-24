@@ -639,6 +639,11 @@ export class ExecFiles {
     });
   }
 
+  /** 会话删除：它的撤销记录和文件备份一起删 */
+  forgetSession(session) {
+    if (this.journal && validId(session)) this.journal.forgetSession(session);
+  }
+
   hasChanges(turn, session) {
     if (!this.journal || !TURN_ID.test(turn) || !validId(session)) return false;
     const round = this.journal.round(turn);

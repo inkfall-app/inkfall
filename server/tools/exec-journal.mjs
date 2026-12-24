@@ -13,6 +13,7 @@ export class ExecJournal {
     this.db = new DatabaseSync(file);
     this.roundBytes = roundBytes;
     this.workspaceBytes = workspaceBytes;
+    this.deleted = new Set(); // 已删除的会话：还在收尾的回合再写记录也不留
     try {
       this.db.exec(`
       PRAGMA foreign_keys = ON;
@@ -134,7 +135,7 @@ export class ExecJournal {
     }
     if (!round) {
       this.db.prepare('INSERT INTO exec_rounds VALUES (?, ?, ?, ?, ?, ?)').run(
-        turn, session, root, workspace, policy, Date.now() + RETENTION_MS);
+        turn, session, root, workspace, policy, this.deleted.has(session) ? 0 : Date.now() + RETENTION_MS);
     }
     return workspace;
   }
@@ -213,8 +214,18 @@ export class ExecJournal {
       FROM exec_files f JOIN exec_rounds r ON r.id = f.turn WHERE f.pending IS NOT NULL`).all();
   }
 
+  /** 清掉过期的。写到一半的先留着，核对完再清。 */
   sweep() {
-    this.db.prepare('DELETE FROM exec_rounds WHERE expires <= ?').run(Date.now());
+    this.db.prepare(`DELETE FROM exec_rounds WHERE expires <= ?
+      AND NOT EXISTS (SELECT 1 FROM exec_files f WHERE f.turn = exec_rounds.id AND f.pending IS NOT NULL)
+      AND NOT EXISTS (SELECT 1 FROM exec_directories d WHERE d.turn = exec_rounds.id AND d.state IN ('creating', 'removing'))`).run(Date.now());
+  }
+
+  /** 会话删除：撤销用的文件备份一起删，不再留 7 天。 */
+  forgetSession(session) {
+    this.deleted.add(session);
+    this.db.prepare('UPDATE exec_rounds SET expires = 0 WHERE session = ?').run(session);
+    this.sweep();
   }
 
   close() {

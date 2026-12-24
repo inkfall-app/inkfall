@@ -313,10 +313,27 @@ export const lastFinishedReply = (session: Session): AssistantMessage | null => 
   return null
 }
 
-export const measuredContext = (session: Session): number | null => {
+/** 再省的分词也很少超过每 token 6 个字；报的用量比这还少，说明内容被截掉了 */
+const MAX_CHARS_PER_TOKEN = 6
+
+/**
+ * 最近一次请求占了多少上下文。
+ * serviceContext：接的是本机 Ollama、LM Studio。Ollama 装不下时会悄悄丢掉旧内容，报的是丢完之后的用量
+ * （实测 8000 多 token 只报 52），这时改按对话字数估算。
+ */
+export const measuredContext = (session: Session, serviceContext = false): number | null => {
   const usage = lastFinishedReply(session)?.usage
-  return usage
-    ? usage.context_tokens ??
-      usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens
-    : null
+  if (!usage) {
+    return null
+  }
+  const measured = usage.context_tokens ??
+    usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens
+  if (serviceContext) {
+    const history = getVisibleMessages(session)
+    const estimate = estimateTokens(toRequestMessages(history, { id: '', role: 'user', content: '', files: [], createdAt: 0 }))
+    if (measured < estimate * CHARS_PER_TOKEN / MAX_CHARS_PER_TOKEN) {
+      return estimate
+    }
+  }
+  return measured
 }

@@ -770,6 +770,34 @@ test('暂停带回合编号：提示事件里有编号，旧回合的暂停请�
   assert.equal(right, 'stale', '编号是上一回合的，新回合不认');
 });
 
+test('同一会话两个回合并发：按编号都能暂停，先结束的不影响另一个', async () => {
+  const seen = {};
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const results = [];
+  const first = tool('first', async () => {
+    seen.first = liveTurn();
+    await gate; // 等第二个回合开始又结束
+    results.push(requestToolPause('guard-demo', seen.first));
+    return { content: '好' };
+  });
+  const older = simulate([batch([call('first', {})]), batch([search('第一回合暂停后')])], { extraTools: [first] });
+  while (!seen.first) await new Promise((resolve) => { setTimeout(resolve, 5); });
+  const second = tool('second', () => {
+    seen.second = liveTurn();
+    results.push(requestToolPause('guard-demo', 'unknown'));
+    return { content: '好' };
+  });
+  await simulate([batch([call('second', {})])], { extraTools: [second] });
+  assert.notEqual(seen.first, seen.second);
+  assert.equal(requestToolPause('guard-demo', seen.second), 'stale');
+  release();
+  const f = await older;
+  assert.deepEqual(results, ['stale', 'ok']);
+  assert.ok(!f.queries.includes('第一回合暂停后'));
+  assert.equal(requestToolPause('guard-demo'), 'none');
+});
+
 // 照真实网络流的样子：请求已被中止时，停止读取（return）会抛 AbortError
 const networkStream = (parts) => (signal) => (async function* () {
   try {
