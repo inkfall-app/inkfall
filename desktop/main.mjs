@@ -407,7 +407,7 @@ async function startBackend(userData, settingsPath, configuredServerDir, port, f
   backend = spawn(process.execPath, [path.join(serverDir, 'index.mjs')], {
     env,
     windowsHide: true,
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc']
   });
   ownBackend = true;
 
@@ -556,6 +556,15 @@ async function stopOwnedBackend() {
 
   if (!backend || backendExited || !backend.pid) return;
   const pid = backend.pid;
+
+  if (WINDOWS && backend.connected) {
+    // 先让后端自己收尾：停掉正在跑的命令，登记改过的文件，下次打开还能撤销
+    try {
+      backend.send('shutdown', () => {});
+      await waitForBackendExit(8000);
+    } catch { /* 通道断了就直接结束 */ }
+    if (backendExited) return;
+  }
 
   try {
     backend.kill();

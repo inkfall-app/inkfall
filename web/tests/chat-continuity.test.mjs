@@ -711,12 +711,15 @@ const ask = async (id, text) => {
 }
 /** 三轮长回答（每轮约 940 token），上下文 2000 时第四问会触发压缩；单轮放得进一段文字稿（1500 字） */
 const longSession = async () => {
+  const limit = globalThis.__contextLength
+  globalThis.__contextLength = 0 // 准备历史时先不压
   const id = await start('甲'.repeat(700)) // start 把同一段文字同时用作提问和回答
   await finish()
   for (const word of ['乙', '丙']) {
     await ask(id, '再来')
     await answer(word.repeat(1400))
   }
+  globalThis.__contextLength = limit
   return id
 }
 const contentText = (message) => typeof message.content === 'string' ? message.content
@@ -736,7 +739,11 @@ test('压缩：超过阈值时先发压缩请求，再发带总结的正式请�
     assert.match(contentText(compact.messages[0]), /甲{100}/)
     await answer('早期总结内容')
     await drain()
-    assert.equal(sent.length, before + 2)
+    // 要总结的两轮一段装不下，分两段
+    assert.equal(sent.at(-1).x_workbench.compact, true)
+    await answer('早期总结内容')
+    await drain()
+    assert.equal(sent.length, before + 3)
     const real = sent.at(-1)
     assert.notEqual(real.x_workbench.compact, true)
     assert.ok(contentText(real.messages[0]).startsWith(SUMMARY_HEADER))
@@ -748,7 +755,7 @@ test('压缩：超过阈值时先发压缩请求，再发带总结的正式请�
     const anchor = store.getSession(id).messages.find((m) => m.contextSummary)
     assert.equal(anchor.contextSummary.text, '早期总结内容')
     assert.equal(anchor.contextSummary.auto, true)
-    assert.equal(anchor.contextSummary.coveredRounds, 1)
+    assert.equal(anchor.contextSummary.coveredRounds, 2) // 最近两轮就占 93%，只留一轮
     // 撤销后恢复完整历史
     chat.undoCompaction(id, anchor.id)
     await drain()

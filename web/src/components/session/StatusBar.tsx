@@ -63,7 +63,7 @@ export const StatusBar = ({ session, streaming, fallback }: {
     },
   ]
 
-  if (context === null && !streaming) {
+  if (context === null && !streaming && !small) {
     return <div className={styles.fallback}>{fallback}</div>
   }
 

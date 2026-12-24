@@ -19,7 +19,7 @@ Bring your own model to read a project, edit files and run commands. Review edit
 ## First run
 
 1. Get the installer from [Releases](https://github.com/inkfall-app/inkfall/releases/latest): Windows 10/11 x64, or experimental builds for macOS (Apple silicon and Intel) and Linux x64. The installers are unsigned, so compare the SHA-256 with the release notes (on Windows, run `Get-FileHash .\Inkfall-Setup-*.exe` in PowerShell). macOS blocks the first launch: go to System Settings → Privacy & Security and choose Open Anyway.
-2. Choose a model. Inkfall works with multiple inference engines. You can use the built-in llama.cpp model manager or connect to Ollama, LM Studio, or other local and cloud services through an OpenAI-compatible API. **The built-in model manager** requires [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`) and a folder of GGUF models. Keep `llama-fit-params.exe` and `llama-bench.exe` from the same release next to it for fit estimates and speed tests. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key. **With Ollama**, raise the context length to 32K or more in its settings first: with less than 24 GB of VRAM it defaults to 4K and silently drops older content that doesn’t fit.
+2. Choose a model. Inkfall works with multiple inference engines. You can use the built-in llama.cpp model manager or connect to Ollama, LM Studio, or other local and cloud services through an OpenAI-compatible API. **The built-in model manager** requires [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`, or `llama-server` on macOS and Linux) and a folder of GGUF models. Keep `llama-fit-params.exe` and `llama-bench.exe` from the same release next to it for fit estimates and speed tests. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key. **With Ollama**, raise the context length to 32K or more in its settings first: with less than 24 GB of VRAM it defaults to 4K and silently drops older content that doesn’t fit.
 3. Open a sample project and ask “How do I run this? Read the README and entry point first. Leave the files unchanged.” Once you’ve checked the answer, ask Inkfall to fill in the missing setup instructions.
 
 ## From reading a project to updating its README
@@ -78,7 +78,7 @@ Bring your own model to read a project, edit files and run commands. Review edit
 
 | Required | Notes |
 |---|---|
-| Windows 10/11 x64 | Other systems untested |
+| Windows 10/11 x64, or Linux x64 and macOS (both experimental) | macOS has only been tested automatically on GitHub-hosted Macs; Linux only on Ubuntu 24.04. No WSL2 isolation or local OCR there, so commands need trusted mode. API keys are protected by file permissions only |
 | Node.js ≥ 22.13 | The backend uses the built-in `node:sqlite` |
 | pnpm (`corepack enable`) | Only for building the frontend |
 

@@ -19,7 +19,7 @@
 ## 第一次使用
 
 1. 从[发布页](https://github.com/inkfall-app/inkfall/releases/latest)下载安装包：Windows 10/11 x64，或试验中的 macOS（M 系列、Intel）和 Linux x64。安装包都未签名，可以对照发布页的 SHA-256（Windows 用 PowerShell 的 `Get-FileHash .\Inkfall-Setup-*.exe`）。Mac 第一次打开会被系统拦住，要到「系统设置 → 隐私与安全性」点「仍要打开」。
-2. 选择模型。Inkfall 不绑定特定推理引擎。除内置的 llama.cpp 模型管理外，也可通过 OpenAI 兼容接口连接 Ollama、LM Studio 或其他本地及云端推理服务。**使用内置模型管理**需要 [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) 的 `llama-server.exe` 和 GGUF 模型目录。同一发布包里的 `llama-fit-params.exe`、`llama-bench.exe` 放在旁边，才能估算显存和测速。**使用云端**只需配置兼容 OpenAI 的接口和密钥。**用 Ollama** 时，建议先在它的设置里把上下文长度调到 32K 以上：显存不到 24 GB 时它默认只留 4K，装不下的旧内容会被悄悄丢掉。
+2. 选择模型。Inkfall 不绑定特定推理引擎。除内置的 llama.cpp 模型管理外，也可通过 OpenAI 兼容接口连接 Ollama、LM Studio 或其他本地及云端推理服务。**使用内置模型管理**需要 [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) 的 `llama-server.exe`（Mac、Linux 上叫 `llama-server`）和 GGUF 模型目录。同一发布包里的 `llama-fit-params.exe`、`llama-bench.exe` 放在旁边，才能估算显存和测速。**使用云端**只需配置兼容 OpenAI 的接口和密钥。**用 Ollama** 时，建议先在它的设置里把上下文长度调到 32K 以上：显存不到 24 GB 时它默认只留 4K，装不下的旧内容会被悄悄丢掉。
 3. 选一个示例项目，试着问「这个项目怎么启动？先读 README 和入口文件，暂时不要修改。」确认回答后，再让它补全安装步骤。
 
 ## 从读懂项目到改好文档

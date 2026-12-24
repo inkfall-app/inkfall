@@ -22,7 +22,7 @@ registerHooks({
   },
 })
 const { toRequestMessages, SUMMARY_HEADER, renderSummary } = await import(new URL('services/chat/reply.ts', here))
-const { planCompaction, roundsToTranscript, splitTranscript, SUMMARY_PROMPT, CHARS_PER_TOKEN, buildContextSummary, measuredContext } =
+const { planCompaction, roundsToTranscript, splitTranscript, SUMMARY_PROMPT, CHARS_PER_TOKEN, buildContextSummary, measuredContext, chunkChars } =
   await import(new URL('services/chat/compaction.ts', here))
 
 const user = (id, content, extra = {}) => ({ id, role: 'user', content, files: [], createdAt: 0, ...extra })
@@ -346,5 +346,24 @@ test('本机 Ollama 截断后虚报的用量不当真；云端接口和正常用
   }
   assert.ok(measuredContext(session(4000, 52), true) > 20000, '32000 字只报 52：按字数估算')
   assert.equal(measuredContext(session(4000, 52), false), 52)
-  assert.equal(measuredContext(session(4000, 8000), true), 8000, '英文 4 字 1 个 token 是正常用量')
+  assert.ok(measuredContext(session(2000, 2400), true) > 10000, '16000 个汉字只报 2400：截掉了一部分')
+  assert.equal(measuredContext(session(4000, 20000), true), 20000, '正常用量')
+})
+
+test('小上下文里两轮长对话也能压：只留最近一轮；切段长度总是正数', () => {
+  const plan = planCompaction(rounds(2, 1500), question, { contextLength: 4096, measuredTokens: 3800, force: false })
+  assert.equal(plan.rounds.length, 1)
+  assert.equal(plan.anchorId, 'u1')
+  assert.equal(planCompaction(rounds(1, 3000), question, { contextLength: 4096, measuredTokens: 3800, force: false }), null)
+  assert.ok(chunkChars(1) > 0)
+})
+
+test('思考和旧工具结果没真的发出去，不能让正常用量看起来像被截断', () => {
+  const messages = [user('u', '看看'), { ...reply('a', '', [
+    { type: 'thinking', thinking: '想'.repeat(20000), signature: '' },
+    { type: 'tool_use', id: 't', name: 'read_file', input: {} },
+    { type: 'tool_result', tool_use_id: 't', content: '长'.repeat(20000) },
+    { type: 'text', text: '好了' }]),
+    usage: { input_tokens: 900, output_tokens: 20, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 } }]
+  assert.equal(measuredContext({ id: 's', title: '', messages, createdAt: 0, updatedAt: 0 }, true), 920)
 })

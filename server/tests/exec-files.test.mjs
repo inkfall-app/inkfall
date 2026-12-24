@@ -63,7 +63,7 @@ function fixture(t, limits) {
     const finish = () => { execTurn?.dispose(); modeTurn.dispose(); };
     t.after(finish);
     return {
-      toolset, controller, finish, id: execTurn?.turn,
+      toolset, controller, finish, execTurn, id: execTurn?.turn,
       call: (name, args) => executeTool(toolset, name, JSON.stringify(args)),
       async proposal(name, args) {
         const event = new Promise((resolve) => events.once('approval', resolve));
@@ -504,21 +504,64 @@ test('删除会话：撤销记录和文件备份一起删，文件本身不动�
   ok(await first.approved('edit_file', edit('a')));
   const { db } = f.exec.journal;
   const count = () => db.prepare('SELECT COUNT(*) AS n FROM exec_files').get().n;
-  f.exec.forgetSession('someone-else');
+  await f.exec.forgetSession('someone-else');
   assert.equal(f.exec.hasChanges(first.id, SESSION), true);
   // 写到一半的要留到核对完
   db.prepare("UPDATE exec_files SET pending = '{}'").run();
-  f.exec.forgetSession(SESSION);
+  await f.exec.forgetSession(SESSION);
   assert.equal(count(), 1);
   db.prepare('UPDATE exec_files SET pending = NULL').run();
-  f.exec.forgetSession(SESSION);
+  await f.exec.forgetSession(SESSION);
   assert.equal(count(), 0);
   assert.equal(f.read('a').toString(), 'new!');
-  // 删除时还在收尾的回合：之后写的记录下次清理就没了
+  // 删除时还在收尾的回合：之后写的记录写完就清
   ok(await f.open().approved('edit_file', edit('b')));
-  assert.equal(db.prepare('SELECT MAX(expires) AS e FROM exec_rounds').get().e, 0);
-  f.exec.journal.sweep();
   assert.equal(count(), 0);
+});
+
+test('命令结束到登记之间，别的窗口又改了同一个文件：不登记，撤销不会盖掉', async (t) => {
+  const f = fixture(t);
+  f.put('x', 'original');
+  const turn = f.open();
+  const root = f.config.tools.workspace;
+  const snapshot = async () => ({ files: new Map([['x', (await f.exec.inspect(root, 'x', () => {})).current]]), directories: new Map() });
+  const before = await snapshot();
+  f.put('x', 'command');
+  const after = await snapshot();
+  f.put('x', 'other window');
+  const reports = await f.exec.recordNativeChanges(turn.execTurn, before, after, () => {});
+  assert.match(reports[0].reason, /命令结束后又被改动/);
+  assert.equal(f.exec.hasChanges(turn.id, SESSION), false);
+  f.put('x', 'command');
+  assert.deepEqual((await f.exec.recordNativeChanges(turn.execTurn, before, await snapshot(), () => {})).map(({ reason }) => reason), ['已修改']);
+});
+
+test('撤销到一半时删除会话：先撤完再清；已删会话的迟到记录不占别人的额度，同编号重建后照常', async (t) => {
+  const f = fixture(t, { roundBytes: 8, workspaceBytes: 8 });
+  for (const path of ['a', 'b']) f.put(path, 'old!');
+  const first = f.open();
+  for (const path of ['a', 'b']) ok(await first.approved('edit_file', edit(path)));
+  first.execTurn.dispose();
+  const root = f.config.tools.workspace;
+  const inspect = f.exec.inspect.bind(f.exec);
+  let forgetting;
+  f.exec.inspect = (...args) => {
+    if (args[1] === 'b' && f.exec.journal.entry(first.id, 'a')?.state === 'undone') forgetting ??= f.exec.forgetSession(SESSION);
+    return inspect(...args);
+  };
+  const { confirm } = await f.exec.undo(first.id, SESSION, root);
+  const { entries } = await f.exec.undo(first.id, SESSION, root, confirm);
+  assert.deepEqual(entries.map(({ action }) => action), ['restored', 'restored']);
+  await forgetting;
+  assert.equal(f.exec.journal.round(first.id), undefined);
+  const late = f.open();
+  const target = { root, rel: 'late', dirs: [] };
+  const original = { bytes: Buffer.from('12345678'), state: { hash: 'h' }, mode: 0o600 };
+  f.exec.journal.recordExternal(late.execTurn, target, original, null);
+  assert.deepEqual(f.exec.journal.sessions(), []);
+  f.exec.rememberSession(SESSION);
+  f.exec.journal.recordExternal(late.execTurn, target, original, null);
+  assert.equal(f.exec.hasChanges(late.id, SESSION), true);
 });
 
 test('journal reopens interrupted records and classifies a pending commit, a cancelled commit and an external conflict', async (t) => {

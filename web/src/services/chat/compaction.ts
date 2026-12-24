@@ -79,7 +79,10 @@ export const planCompaction = (
   const all = getContextRounds(history)
   const last = all.findLastIndex(([user]) => user.contextSummary)
   const candidates = last >= 0 ? all.slice(last) : all
-  if (candidates.length <= MIN_KEEP) {
+  // 光最近 2 轮就超过压缩线时（小上下文）只留最近 1 轮，不然压了也装不下
+  const minKeep = !force && candidates.slice(-MIN_KEEP).reduce((sum, round) => sum + roundTokens(round), 0) >
+    contextLength * COMPACT_THRESHOLD ? 1 : MIN_KEEP
+  if (candidates.length <= minKeep) {
     return null
   }
   if (!force) {
@@ -90,9 +93,9 @@ export const planCompaction = (
       return null
     }
   }
-  let keep = MIN_KEEP
+  let keep = minKeep
   if (!force) {
-    let kept = candidates.slice(-MIN_KEEP).reduce((sum, round) => sum + roundTokens(round), 0)
+    let kept = candidates.slice(-minKeep).reduce((sum, round) => sum + roundTokens(round), 0)
     while (keep < candidates.length - 1) {
       const next = roundTokens(candidates[candidates.length - keep - 1])
       if (kept + next > contextLength * KEEP_RATIO) {
@@ -192,7 +195,7 @@ export const splitTranscript = (text: string, maxChars: number): string[] => {
 }
 
 /** 单段文字稿的字数上限 */
-export const chunkChars = (contextLength: number) => Math.floor(contextLength * CHUNK_RATIO * CHARS_PER_TOKEN)
+export const chunkChars = (contextLength: number) => Math.max(200, Math.floor(contextLength * CHUNK_RATIO * CHARS_PER_TOKEN))
 
 export const SUMMARY_PROMPT = [
   '【工作台：压缩对话】下面是这段对话较早的部分，压缩后你要靠这份总结接着工作。',
@@ -313,8 +316,15 @@ export const lastFinishedReply = (session: Session): AssistantMessage | null => 
   return null
 }
 
-/** 再省的分词也很少超过每 token 6 个字；报的用量比这还少，说明内容被截掉了 */
-const MAX_CHARS_PER_TOKEN = 6
+/**
+ * 这些消息至少要占多少 token：汉字再省也很少超过每 token 3 个，其它按 8 个字符。报的用量比这还少，说明内容被截掉了。
+ * 只数提问和回答的正文：思考不进历史，旧的工具结果会归档，都可能没真的发出去。
+ */
+const leastTokens = (messages: MessageParam[]) => messages.reduce((sum, { content }) => {
+  const text = typeof content === 'string' ? content : content.map((block) => block.type === 'text' ? block.text : '').join('')
+  const wide = text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g)?.length ?? 0
+  return sum + wide / 3 + (text.length - wide) / 8
+}, 0)
 
 /**
  * 最近一次请求占了多少上下文。
@@ -330,9 +340,9 @@ export const measuredContext = (session: Session, serviceContext = false): numbe
     usage.input_tokens + usage.cache_creation_input_tokens + usage.cache_read_input_tokens + usage.output_tokens
   if (serviceContext) {
     const history = getVisibleMessages(session)
-    const estimate = estimateTokens(toRequestMessages(history, { id: '', role: 'user', content: '', files: [], createdAt: 0 }))
-    if (measured < estimate * CHARS_PER_TOKEN / MAX_CHARS_PER_TOKEN) {
-      return estimate
+    const sent = toRequestMessages(history, { id: '', role: 'user', content: '', files: [], createdAt: 0 })
+    if (measured < leastTokens(sent)) {
+      return estimateTokens(sent)
     }
   }
   return measured

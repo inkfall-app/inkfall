@@ -68,6 +68,30 @@ test('云端接口不问；别的本机服务和没开的服务按档案算', as
   assert.equal(await serviceContext({ baseUrl: 'http://127.0.0.1:1/v1', model: 'x' }), null);
 });
 
+test('服务出错或报的长度不像话：不沿用旧的，也不当真', async (t) => {
+  let answer = { models: [{ model: 'x:latest', context_length: 4096 }] };
+  const { baseUrl } = await serve(t, (url) => url === '/api/ps' ? answer : undefined);
+  const at = (now) => serviceContext({ baseUrl, model: 'x' }, { now });
+  assert.equal(await at(0), 4096);
+  answer = 'junk';
+  assert.equal(await at(10_000), null);
+  for (const bad of [1, -5, 4096.5, '4096']) {
+    answer = { models: [{ model: 'x:latest', context_length: bad }] };
+    assert.equal(await at(20_000 + 10_000 * Math.random()), null);
+  }
+});
+
+test('核对时点停止：连第一次查询也马上放弃', async (t) => {
+  const server = http.createServer(() => {});
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => { server.close(); server.closeAllConnections(); });
+  const stop = new AbortController();
+  setTimeout(() => stop.abort(), 30);
+  const start = performance.now();
+  assert.equal(await serviceContext({ baseUrl: `http://127.0.0.1:${server.address().port}/v1`, model: 'x' }, { load: stop.signal }), null);
+  assert.ok(performance.now() - start < 700);
+});
+
 test('档案里的长度换成实际的，比档案大也照实', async (t) => {
   const profiles = loadProfiles(fileURLToPath(new URL('../profiles', import.meta.url)));
   for (const [model, size] of [['some-model', 4096], ['big-model', 131072]]) {

@@ -1175,11 +1175,21 @@ async function handleRequest(req, res, config) {
           uploads = uploadStore.referencedBy(deletedSession);
         } catch { /* 编号不合法：交给下面的接口报错 */ }
       }
+      // 导入会整个替换历史：先记下原来有哪些，换完把不在了的对话的备份清掉
+      const importing = req.method === 'POST' && rawPath === '/api/staging/commit'
+        ? sessionStore.listSummaries().map(({ id }) => id) : null;
+      const cleanup = (work) => void work.catch((error) => console.error(`清理撤销备份失败：${error.message}`));
       await handleSessionApi(req, res, rawPath, sessionStore, { dataDir: config.dataDir });
+      if (importing && res.statusCode === 200) {
+        for (const { id } of sessionStore.listSummaries()) execFiles.rememberSession(id);
+        cleanup(execFiles.forgetMissing((id) => sessionStore.getSession(id), importing));
+      }
+      const saved = req.method === 'PUT' && res.statusCode === 204 ? /^\/api\/sessions\/([^/]+)$/.exec(rawPath) : null;
+      if (saved) execFiles.rememberSession(decodeURIComponent(saved[1]));
       if (deletedSession && res.statusCode === 204) {
         chatMode.setReadOnly(deletedSession, false);
         execFiles.grants.clear(deletedSession);
-        execFiles.forgetSession(deletedSession);
+        cleanup(execFiles.forgetSession(deletedSession));
         forgetSessionNonce(deletedSession);
       }
       if (uploads.length > 0 && res.statusCode < 300) uploadStore.forget(uploads);
@@ -1229,6 +1239,7 @@ async function shutdown(exitCode = 0) {
     }
 
     try {
+      await execFiles?.settled(5000); // 命令已经叫停，等它把改过的文件登记进撤销记录
       await execWsl?.dispose();
       await pluginStore?.stopHooks();
       await manager?.dispose();
@@ -1483,6 +1494,7 @@ async function main() {
   if (execFiles.journal) {
     const recoverExec = () => execFiles.recover().catch(() => console.error('文件写入记录核对失败'));
     await recoverExec();
+    await execFiles.forgetMissing((id) => sessionStore.getSession(id)).catch(() => console.error('清理撤销备份失败'));
     setInterval(() => void recoverExec(), 60 * 60_000).unref();
   } else {
     console.error('文件快照存储不可用，工作区文件写入已关闭');
@@ -1519,6 +1531,8 @@ async function main() {
     void shutdown(1);
   });
 
+  // 桌面版在 Windows 上没法发信号，用这条通道通知退出
+  process.on('message', (message) => { if (message === 'shutdown') void shutdown(0); });
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => void shutdown(0));
   }

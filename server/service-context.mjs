@@ -6,7 +6,9 @@ const TTL_MS = 5000;
 const cache = new Map(); // 地址＋模型 → { at, value: Promise }
 const seen = new Map(); // 地址＋模型 → 上次查到的长度；模型闲置会被卸载，那时接口里就没有了
 
-const positive = (value) => (Number.isSafeInteger(value) && value > 0 ? value : null);
+/** 小到装不下一条提问的不是真的长度，当没查到 */
+const MIN_CONTEXT = 256;
+const usable = (value) => (Number.isSafeInteger(value) && value >= MIN_CONTEXT ? value : null);
 
 function localOrigin(baseUrl) {
   try {
@@ -17,8 +19,9 @@ function localOrigin(baseUrl) {
   }
 }
 
-async function getJson(url, init) {
-  const response = await fetch(url, { ...init, redirect: 'error', signal: AbortSignal.timeout(1500) });
+async function getJson(url, stop, init) {
+  const limit = AbortSignal.timeout(1500);
+  const response = await fetch(url, { ...init, redirect: 'error', signal: stop ? AbortSignal.any([limit, stop]) : limit });
   if (!response.ok) {
     await response.body?.cancel().catch(() => {});
     return null;
@@ -33,7 +36,7 @@ const LOAD_MS = 120_000;
 /** 已加载：/api/ps 给出实际长度。没加载：看模型自己有没有写死 num_ctx；load 时先让它把模型加载好再看。 */
 async function ollama(origin, model, load) {
   const loaded = async () => {
-    const list = (await getJson(`${origin}/api/ps`))?.models;
+    const list = (await getJson(`${origin}/api/ps`, load))?.models;
     if (!Array.isArray(list)) return null;
     return { item: list.find((item) => [item?.model, item?.name].some((name) => typeof name === 'string' && tagged(name) === tagged(model))) };
   };
@@ -48,22 +51,22 @@ async function ollama(origin, model, load) {
     await response.body?.cancel().catch(() => {});
     state = await loaded();
   }
-  if (state?.item) return { value: positive(state.item.context_length) };
-  const shown = await getJson(`${origin}/api/show`, {
+  if (state?.item) return { value: usable(state.item.context_length), loaded: true };
+  const shown = await getJson(`${origin}/api/show`, load, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model })
   });
   const fixed = /^num_ctx\s+(\d+)\s*$/m.exec(typeof shown?.parameters === 'string' ? shown.parameters : '');
-  return { value: fixed ? positive(Number(fixed[1])) : null };
+  return { value: fixed ? usable(Number(fixed[1])) : null };
 }
 
-async function lmStudio(origin, model) {
-  const list = (await getJson(`${origin}/api/v1/models`))?.models;
+async function lmStudio(origin, model, load) {
+  const list = (await getJson(`${origin}/api/v1/models`, load))?.models;
   if (!Array.isArray(list)) return null;
-  const sizes = list.flatMap((item) => (Array.isArray(item?.loaded_instances) ? item.loaded_instances : [])
-    .filter((instance) => item.key === model || instance?.id === model)
-    .map((instance) => positive(instance?.config?.context_length))).filter(Boolean);
+  const loaded = list.flatMap((item) => (Array.isArray(item?.loaded_instances) ? item.loaded_instances : [])
+    .filter((instance) => item.key === model || instance?.id === model));
+  const sizes = loaded.map((instance) => usable(instance?.config?.context_length)).filter(Boolean);
   // 同一个模型加载了几份时，不知道会用哪份，按最短的算
-  return { value: sizes.length ? Math.min(...sizes) : null };
+  return { value: sizes.length ? Math.min(...sizes) : null, loaded: loaded.length > 0 };
 }
 
 /** 返回实际的上下文长度；不是本机服务、认不出或没连上时返回 null。load：给一个取消信号，表示没加载就先加载。 */
@@ -78,7 +81,11 @@ export function serviceContext({ baseUrl, model } = {}, { now = Date.now(), load
     const [first, second] = await Promise.all([ollama, lmStudio].map((ask) => ask(origin, model, load).catch(() => null)));
     const found = first?.value ?? second?.value ?? null;
     if (found) seen.set(key, found);
-    return found ?? seen.get(key) ?? null;
+    if (found || load?.aborted) return found;
+    // 服务好好的、只是模型卸载了，才沿用上次的；没连上或答得不对就不猜
+    const answer = first ?? second;
+    if (!answer || answer.loaded) seen.delete(key);
+    return seen.get(key) ?? null;
   })();
   if (cache.size > 50) cache.clear();
   if (!load) cache.set(key, { at: now, value });

@@ -43,7 +43,7 @@ export function TaskProposalCard({ sessionId, proposal, streaming, readOnly = fa
   }
   const replacing = Boolean(current && current.mode !== 'done')
   const reason = sessionId === null || readOnly ? tr('这段对话不能设置固定任务', 'This chat can’t have a pinned task')
-    : !available ? tr('固定任务仅本机直连可用', 'Pinned tasks need a local model') : streaming ? tr('回答结束后可以处理', 'Available when the reply ends') : ''
+    : !available ? tr('固定任务仅本机直连可用', 'Pinned tasks only work with Inkfall’s built-in local model') : streaming ? tr('回答结束后可以处理', 'Available when the reply ends') : ''
   const locked = reason !== ''
   const adopt = () => {
     if (replacing && !confirming) {

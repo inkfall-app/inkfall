@@ -369,6 +369,11 @@ export class ExecFiles {
         try {
           check();
           const { target, current } = await this.inspect(binding.workspace, path, check, true);
+          // 扫描之后又变了：是别的窗口或用户改的，不能算到命令头上，不然撤销会盖掉
+          if (!target.missing.length && !same(current.state ?? null, now?.state ?? null)) {
+            reports.push({ path, reason: `${kind}（命令结束后又被改动，撤销不覆盖）` });
+            continue;
+          }
           if (target.missing.length) {
             reports.push({ path, reason: `${kind}（父目录也被删除，撤销不覆盖）` });
             continue;
@@ -639,13 +644,35 @@ export class ExecFiles {
     });
   }
 
-  /** 会话删除：它的撤销记录和文件备份一起删 */
-  forgetSession(session) {
-    if (this.journal && validId(session)) this.journal.forgetSession(session);
+  /** 会话删除：它的撤销记录和文件备份一起删。正在撤销或登记的先做完，免得只做一半。 */
+  async forgetSession(session) {
+    if (!this.journal || !validId(session)) return;
+    this.journal.deleted.add(session);
+    await this.locked(() => { if (this.journal.deleted.has(session)) this.journal.forgetSession(session); });
+  }
+
+  /** 同一编号的会话又存进来了（恢复、导入） */
+  rememberSession(session) {
+    this.journal?.deleted.delete(session);
+  }
+
+  /** 清掉会话已经不在的备份：导入替换了历史，或上次删到一半程序就退出了。exists(会话) 说还在不在。 */
+  async forgetMissing(exists, among = this.journal?.sessions() ?? []) {
+    for (const session of among) if (!exists(session)) await this.forgetSession(session);
+  }
+
+  /** 退出前等进行中的回合收尾，登记好已经做的改动 */
+  async settled(timeoutMs) {
+    let timer;
+    await Promise.race([
+      Promise.all([...this.finishing.values()].map(({ promise }) => promise)).then(() => this.queue),
+      new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); })
+    ]);
+    clearTimeout(timer);
   }
 
   hasChanges(turn, session) {
-    if (!this.journal || !TURN_ID.test(turn) || !validId(session)) return false;
+    if (!this.journal || !TURN_ID.test(turn) || !validId(session) || this.journal.deleted.has(session)) return false;
     const round = this.journal.round(turn);
     return Boolean(round && round.session === session && round.expires > Date.now() &&
       (this.journal.entries(turn).some(({ state, pending }) => state === 'written' || state === 'conflict' || pending) ||

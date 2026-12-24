@@ -38,6 +38,7 @@ export class ExecJournal {
         before TEXT NOT NULL, after TEXT NOT NULL, status TEXT NOT NULL,
         FOREIGN KEY (turn) REFERENCES exec_rounds(id) ON DELETE CASCADE
       );
+      CREATE INDEX IF NOT EXISTS exec_operations_turn ON exec_operations(turn);
       CREATE TABLE IF NOT EXISTS exec_directories (
         turn TEXT NOT NULL REFERENCES exec_rounds(id) ON DELETE CASCADE, path TEXT NOT NULL,
         parents TEXT NOT NULL, identity TEXT, state TEXT NOT NULL,
@@ -93,6 +94,7 @@ export class ExecJournal {
    * 本轮已有该文件的记录时只更新 last；记录的 last 和运行前的状态对不上就标为冲突。
    */
   recordExternal(binding, target, original, last) {
+    if (this.deleted.has(binding.session)) return 'written'; // 对话已删，不用再留备份
     return this.transaction(() => {
       const { turn } = binding;
       const workspace = this.ensureRound(binding, target.root);
@@ -120,6 +122,7 @@ export class ExecJournal {
 
   /** 记录本机命令新建的目录（撤销时目录已空才删）。 */
   recordExternalDirectory(binding, target, parents, identity) {
+    if (this.deleted.has(binding.session)) return;
     this.transaction(() => {
       this.ensureRound(binding, target.root);
       this.db.prepare("INSERT OR IGNORE INTO exec_directories VALUES (?, ?, ?, ?, 'created')")
@@ -189,6 +192,7 @@ export class ExecJournal {
       }
       this.db.prepare('UPDATE exec_operations SET status = ? WHERE id = ?').run(result, pending.id);
     });
+    if (this.deleted.size) this.sweep(); // 对话已删的，写完就清，不占别人的额度
   }
 
   round(turn) {
@@ -223,9 +227,13 @@ export class ExecJournal {
 
   /** 会话删除：撤销用的文件备份一起删，不再留 7 天。 */
   forgetSession(session) {
-    this.deleted.add(session);
     this.db.prepare('UPDATE exec_rounds SET expires = 0 WHERE session = ?').run(session);
     this.sweep();
+  }
+
+  /** 留着记录的会话 */
+  sessions() {
+    return this.db.prepare('SELECT DISTINCT session FROM exec_rounds').all().map(({ session }) => session);
   }
 
   close() {
