@@ -19,12 +19,14 @@ let failed = 0;
 const started = Date.now();
 const runFile = (file) => new Promise((done) => {
   const t0 = Date.now();
-  execFile(process.execPath, ['--test', file], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+  // 时限：单个测试 2 分钟，整个文件 4 分钟，免得一处卡住就什么结果都看不到
+  execFile(process.execPath, ['--test', '--test-timeout=120000', file], { cwd: root, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, timeout: 240_000, killSignal: 'SIGKILL' }, (error, stdout, stderr) => {
     const out = `${stdout}${stderr}`;
     const count = (key) => Number(new RegExp(`^# ${key} (\\d+)`, 'm').exec(out)?.[1] ?? 0);
     if (error) failed += 1;
     const name = relative(root, file).replaceAll('\\', '/');
     console.log(`${error ? 'FAIL' : 'ok  '} ${name}  通过 ${count('pass')} · 失败 ${count('fail')} · ${Date.now() - t0} ms`);
+    if (error?.killed) console.log('超过 4 分钟，已结束');
     if (error) console.log(out.split('\n').filter((line) => /^not ok|Error|expected|actual/.test(line)).slice(0, 20).join('\n'));
     done();
   });
