@@ -515,7 +515,10 @@ async function createWindow() {
   window.webContents.on('will-navigate', guardNavigation);
   window.webContents.on('will-redirect', guardNavigation);
 
-  await window.loadURL(`${origin}/`);
+  await window.loadURL(`${origin}/`).catch((error) => {
+    // 还没加载完页面就自己刷新了（按了刷新、换了语言）：新的一次会接着加载，不算失败
+    if (error.code !== 'ERR_ABORTED') throw error;
+  });
 }
 
 async function waitForBackendExit(timeoutMs) {
@@ -564,7 +567,7 @@ async function stopOwnedBackend() {
       backend.once('message', (message) => { closing = message === 'closing'; });
       backend.send('shutdown', () => {});
       await waitForBackendExit(2000);
-      if (closing && !backendExited) await waitForBackendExit(15_000);
+      if (closing && !backendExited) await waitForBackendExit(20_000);
     } catch { /* 通道断了就直接结束 */ }
     if (backendExited) return;
   }
@@ -594,7 +597,7 @@ async function stopOwnedBackend() {
     writeLog('desktop', `结束后端失败：${error.message}`);
   }
   // 别的系统上后端收到信号后还要收尾
-  await waitForBackendExit(WINDOWS ? 3000 : 15_000);
+  await waitForBackendExit(WINDOWS ? 3000 : 20_000);
   if (!backendExited) backend.kill('SIGKILL');
 }
 
@@ -634,6 +637,7 @@ if (!hasSingleInstanceLock) {
 
     quitting = true;
     phase = 'quitting';
+    writeLog('desktop', '开始退出');
 
     void cleanup()
       .catch((error) => {

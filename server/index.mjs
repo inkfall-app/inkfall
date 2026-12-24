@@ -1239,7 +1239,7 @@ async function shutdown(exitCode = 0) {
     }
 
     try {
-      await execFiles?.settled(10_000); // 命令已经叫停，等它把改过的文件登记进撤销记录
+      await execFiles?.settled(15_000); // 命令已经叫停，等它把改过的文件登记进撤销记录
       await execWsl?.dispose();
       await pluginStore?.stopHooks();
       await manager?.dispose();

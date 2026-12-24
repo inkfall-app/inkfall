@@ -293,7 +293,7 @@ test('父进程先退出、子进程占着管道：停止和超时都及时返�
     const result = await runNative({ file: node, args: ['-e', script], verbatim: false, cwd: process.cwd(), env: nativeEnv(),
       timeoutMs: status === 'timeout' ? 1500 : 60_000, signal: controller.signal });
     assert.equal(result.status, status);
-    assert.ok(performance.now() - started < 12_000, `${status} 等了 ${Math.round(performance.now() - started)} ms`);
+    assert.ok(performance.now() - started < 18_000, `${status} 等了 ${Math.round(performance.now() - started)} ms`);
     assert.equal(result.lingering, undefined);
     assert.ok(await gone(Number(result.stdout.text.trim())), '子进程应已结束');
   }));

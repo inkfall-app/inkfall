@@ -122,7 +122,7 @@ function killOrphans(pid, startedAt, exitedAt, marker) {
     "'{0} {1}' -f $_.ProcessId, ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds() }";
   return new Promise((resolveSweep) => {
     execFile(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe'),
-      ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 5000 }, (error, stdout) => {
+      ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 10_000 }, (error, stdout) => {
         const orphans = String(stdout ?? '').split(/\r?\n/).map((line) => line.trim().split(' ').map(Number))
           .filter(([id, created]) => id > 0 && created >= startedAt && created <= exitedAt);
         void Promise.all(orphans.map(([id]) => killTree(id))).then(resolveSweep);
