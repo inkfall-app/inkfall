@@ -81,6 +81,16 @@ test('服务出错或报的长度不像话：不沿用旧的，也不当真', as
   }
 });
 
+test('Ollama：卸载后查模型信息出错、或写死的长度不能用，不沿用旧的', async (t) => {
+  for (const shown of [undefined, { parameters: 'num_ctx 128' }]) {
+    let models = [{ model: 'x:latest', context_length: 4096 }];
+    const { baseUrl } = await serve(t, (url) => url === '/api/ps' ? { models } : url === '/api/show' ? shown : undefined);
+    assert.equal(await serviceContext({ baseUrl, model: 'x' }, { now: 0 }), 4096);
+    models = [];
+    assert.equal(await serviceContext({ baseUrl, model: 'x' }, { now: 10_000 }), null);
+  }
+});
+
 test('核对时点停止：连第一次查询也马上放弃', async (t) => {
   const server = http.createServer(() => {});
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));

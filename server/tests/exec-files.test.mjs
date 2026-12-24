@@ -564,6 +564,53 @@ test('撤销到一半时删除会话：先撤完再清；已删会话的迟到�
   assert.equal(f.exec.hasChanges(late.id, SESSION), true);
 });
 
+test('撤销到一半备份到期、删除排队时同编号重建、批量清理', async (t) => {
+  const f = fixture(t);
+  for (const path of ['a', 'b']) f.put(path, 'old!');
+  const root = f.config.tools.workspace;
+  const { journal } = f.exec;
+  const first = f.open();
+  for (const path of ['a', 'b']) ok(await first.approved('edit_file', edit(path)));
+  first.finish();
+  const inspect = f.exec.inspect.bind(f.exec);
+  let forgetting;
+  f.exec.inspect = (...args) => {
+    if (!forgetting && journal.entry(first.id, 'a')?.state === 'written' && f.exec.confirming) {
+      forgetting = f.exec.forgetSession(SESSION);
+      journal.db.prepare('UPDATE exec_rounds SET expires = 1 WHERE id = ?').run(first.id);
+    }
+    return inspect(...args);
+  };
+  const { confirm } = await f.exec.undo(first.id, SESSION, root);
+  f.exec.confirming = true;
+  const { entries } = await f.exec.undo(first.id, SESSION, root, confirm);
+  assert.deepEqual(entries.map(({ action }) => action), ['restored', 'restored']);
+  await forgetting;
+  f.exec.rememberSession(SESSION);
+
+  const add = (turn, session) => journal.recordExternal({ turn, session, policy: 1 }, { root, rel: 'x', dirs: [] },
+    { bytes: Buffer.from('1234'), state: { hash: 'h' }, mode: 0o600 }, null);
+  add('old-turn', 'again');
+  const waiting = f.exec.forgetSession('again');
+  f.exec.rememberSession('again');
+  add('new-turn', 'again');
+  await waiting;
+  assert.deepEqual(journal.turns('again'), ['new-turn']);
+
+  journal.transaction(() => {
+    const round = journal.db.prepare('INSERT INTO exec_rounds VALUES (?, ?, ?, ?, 1, ?)');
+    const file = journal.db.prepare("INSERT INTO exec_files (turn, path, dirs, original) VALUES (?, ?, '[]', 'x')");
+    for (let i = 0; i < 100; i++) {
+      round.run(`bulk-${i}`, `gone-${i}`, root, root, Date.now() + 1e6);
+      for (let j = 0; j < 10; j++) file.run(`bulk-${i}`, `f${j}`);
+    }
+  });
+  const commit = t.mock.method(journal, 'transaction');
+  await f.exec.forgetMissing((session) => session === 'again');
+  assert.equal(commit.mock.callCount(), 1, '一次提交');
+  assert.deepEqual(journal.sessions(), ['again']);
+});
+
 test('journal reopens interrupted records and classifies a pending commit, a cancelled commit and an external conflict', async (t) => {
   const f = fixture(t);
   const turn = f.open();

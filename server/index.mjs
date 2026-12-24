@@ -1239,7 +1239,7 @@ async function shutdown(exitCode = 0) {
     }
 
     try {
-      await execFiles?.settled(5000); // 命令已经叫停，等它把改过的文件登记进撤销记录
+      await execFiles?.settled(10_000); // 命令已经叫停，等它把改过的文件登记进撤销记录
       await execWsl?.dispose();
       await pluginStore?.stopHooks();
       await manager?.dispose();
@@ -1532,7 +1532,11 @@ async function main() {
   });
 
   // 桌面版在 Windows 上没法发信号，用这条通道通知退出
-  process.on('message', (message) => { if (message === 'shutdown') void shutdown(0); });
+  process.on('message', (message) => {
+    if (message !== 'shutdown') return;
+    process.send?.('closing', () => {}); // 说一声收到了，旧版后端不会回这句
+    void shutdown(0);
+  });
   for (const signal of ['SIGINT', 'SIGTERM']) {
     process.on(signal, () => void shutdown(0));
   }

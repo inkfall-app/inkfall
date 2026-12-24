@@ -192,7 +192,7 @@ export class ExecJournal {
       }
       this.db.prepare('UPDATE exec_operations SET status = ? WHERE id = ?').run(result, pending.id);
     });
-    if (this.deleted.size) this.sweep(); // 对话已删的，写完就清，不占别人的额度
+    if (this.deleted.size) this.sweep(0); // 对话已删的，写完就清，不占别人的额度；别的到期了也先不动，可能正在撤销
   }
 
   round(turn) {
@@ -219,16 +219,24 @@ export class ExecJournal {
   }
 
   /** 清掉过期的。写到一半的先留着，核对完再清。 */
-  sweep() {
+  sweep(now = Date.now()) {
     this.db.prepare(`DELETE FROM exec_rounds WHERE expires <= ?
       AND NOT EXISTS (SELECT 1 FROM exec_files f WHERE f.turn = exec_rounds.id AND f.pending IS NOT NULL)
-      AND NOT EXISTS (SELECT 1 FROM exec_directories d WHERE d.turn = exec_rounds.id AND d.state IN ('creating', 'removing'))`).run(Date.now());
+      AND NOT EXISTS (SELECT 1 FROM exec_directories d WHERE d.turn = exec_rounds.id AND d.state IN ('creating', 'removing'))`).run(now);
   }
 
-  /** 会话删除：撤销用的文件备份一起删，不再留 7 天。 */
-  forgetSession(session) {
-    this.db.prepare('UPDATE exec_rounds SET expires = 0 WHERE session = ?').run(session);
-    this.sweep();
+  turns(session) {
+    return this.db.prepare('SELECT id FROM exec_rounds WHERE session = ?').all(session).map(({ id }) => id);
+  }
+
+  /** 会话删除：撤销用的文件备份一起删，不再留 7 天。一次提交，条数多也不卡。 */
+  forgetTurns(turns) {
+    if (!turns.length) return;
+    this.transaction(() => {
+      const expire = this.db.prepare('UPDATE exec_rounds SET expires = 0 WHERE id = ?');
+      for (const turn of turns) expire.run(turn);
+      this.sweep(0);
+    });
   }
 
   /** 留着记录的会话 */

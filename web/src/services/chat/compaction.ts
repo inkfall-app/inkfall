@@ -66,7 +66,7 @@ const roundTokens = ([user, reply]: Round) => estimateTokens(toRoundParams(user,
 
 /**
  * 决定要不要压缩、压哪几轮。返回 null 表示不用压或没东西可压。
- * force：手动压缩，跳过阈值，只保留最近 2 轮。
+ * force：手动压缩，跳过阈值，只保留最近 2 轮（这 2 轮就装不下时留 1 轮）。
  */
 export const planCompaction = (
   history: Message[],
@@ -80,7 +80,7 @@ export const planCompaction = (
   const last = all.findLastIndex(([user]) => user.contextSummary)
   const candidates = last >= 0 ? all.slice(last) : all
   // 光最近 2 轮就超过压缩线时（小上下文）只留最近 1 轮，不然压了也装不下
-  const minKeep = !force && candidates.slice(-MIN_KEEP).reduce((sum, round) => sum + roundTokens(round), 0) >
+  const minKeep = candidates.slice(-MIN_KEEP).reduce((sum, round) => sum + roundTokens(round), 0) >
     contextLength * COMPACT_THRESHOLD ? 1 : MIN_KEEP
   if (candidates.length <= minKeep) {
     return null
@@ -317,12 +317,12 @@ export const lastFinishedReply = (session: Session): AssistantMessage | null => 
 }
 
 /**
- * 这些消息至少要占多少 token：汉字再省也很少超过每 token 3 个，其它按 8 个字符。报的用量比这还少，说明内容被截掉了。
+ * 这些消息至少要占多少 token：汉字和数字再省也很少超过每 token 3 个，其它按 8 个字符。报的用量比这还少，说明内容被截掉了。
  * 只数提问和回答的正文：思考不进历史，旧的工具结果会归档，都可能没真的发出去。
  */
 const leastTokens = (messages: MessageParam[]) => messages.reduce((sum, { content }) => {
   const text = typeof content === 'string' ? content : content.map((block) => block.type === 'text' ? block.text : '').join('')
-  const wide = text.match(/[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g)?.length ?? 0
+  const wide = text.match(/[\d\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]/g)?.length ?? 0
   return sum + wide / 3 + (text.length - wide) / 8
 }, 0)
 

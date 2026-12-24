@@ -560,24 +560,17 @@ async function stopOwnedBackend() {
   if (WINDOWS && backend.connected) {
     // 先让后端自己收尾：停掉正在跑的命令，登记改过的文件，下次打开还能撤销
     try {
+      let closing = false;
+      backend.once('message', (message) => { closing = message === 'closing'; });
       backend.send('shutdown', () => {});
-      await waitForBackendExit(8000);
+      await waitForBackendExit(2000);
+      if (closing && !backendExited) await waitForBackendExit(15_000);
     } catch { /* 通道断了就直接结束 */ }
     if (backendExited) return;
   }
 
-  try {
-    backend.kill();
-  } catch (error) {
-    writeLog('desktop', `结束后端失败：${error.message}`);
-  }
-
-  // Windows 上 kill() 立刻结束；别的系统上后端收到信号后还要收尾
-  await waitForBackendExit(WINDOWS ? 3000 : 8000);
-
-  if (!backendExited && !WINDOWS) {
-    backend.kill('SIGKILL');
-  } else if (!backendExited) {
+  if (WINDOWS) {
+    // 后端没反应：趁它还在，连同它启动的程序一起结束。先结束它自己的话，就找不到它的子进程了
     await new Promise((resolve) => {
       execFile(
         'taskkill',
@@ -591,7 +584,18 @@ async function stopOwnedBackend() {
         }
       );
     });
+    await waitForBackendExit(3000);
+    if (backendExited) return;
   }
+
+  try {
+    backend.kill();
+  } catch (error) {
+    writeLog('desktop', `结束后端失败：${error.message}`);
+  }
+  // 别的系统上后端收到信号后还要收尾
+  await waitForBackendExit(WINDOWS ? 3000 : 15_000);
+  if (!backendExited) backend.kill('SIGKILL');
 }
 
 async function finishLogging() {

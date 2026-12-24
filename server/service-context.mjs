@@ -55,8 +55,9 @@ async function ollama(origin, model, load) {
   const shown = await getJson(`${origin}/api/show`, load, {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ model })
   });
+  if (!shown) return null;
   const fixed = /^num_ctx\s+(\d+)\s*$/m.exec(typeof shown?.parameters === 'string' ? shown.parameters : '');
-  return { value: fixed ? usable(Number(fixed[1])) : null };
+  return { value: fixed ? usable(Number(fixed[1])) : null, loaded: Boolean(fixed) };
 }
 
 async function lmStudio(origin, model, load) {
@@ -82,7 +83,7 @@ export function serviceContext({ baseUrl, model } = {}, { now = Date.now(), load
     const found = first?.value ?? second?.value ?? null;
     if (found) seen.set(key, found);
     if (found || load?.aborted) return found;
-    // 服务好好的、只是模型卸载了，才沿用上次的；没连上或答得不对就不猜
+    // 服务好好的、只是模型卸载了，才沿用上次的；没连上、答得不对、给的数不能用（loaded）就不猜
     const answer = first ?? second;
     if (!answer || answer.loaded) seen.delete(key);
     return seen.get(key) ?? null;

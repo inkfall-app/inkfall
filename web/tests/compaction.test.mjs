@@ -354,6 +354,7 @@ test('小上下文里两轮长对话也能压：只留最近一轮；切段长�
   const plan = planCompaction(rounds(2, 1500), question, { contextLength: 4096, measuredTokens: 3800, force: false })
   assert.equal(plan.rounds.length, 1)
   assert.equal(plan.anchorId, 'u1')
+  assert.equal(planCompaction(rounds(2, 1500), question, { contextLength: 4096, measuredTokens: 3800, force: true }).anchorId, 'u1', '手动也一样')
   assert.equal(planCompaction(rounds(1, 3000), question, { contextLength: 4096, measuredTokens: 3800, force: false }), null)
   assert.ok(chunkChars(1) > 0)
 })

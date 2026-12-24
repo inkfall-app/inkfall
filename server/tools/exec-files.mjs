@@ -645,10 +645,17 @@ export class ExecFiles {
   }
 
   /** 会话删除：它的撤销记录和文件备份一起删。正在撤销或登记的先做完，免得只做一半。 */
-  async forgetSession(session) {
-    if (!this.journal || !validId(session)) return;
-    this.journal.deleted.add(session);
-    await this.locked(() => { if (this.journal.deleted.has(session)) this.journal.forgetSession(session); });
+  async forgetSession(...sessions) {
+    if (!this.journal) return;
+    const gone = sessions.filter(validId);
+    for (const session of gone) this.journal.deleted.add(session);
+    // 现在就记下是哪几轮：排队时同编号的会话可能又存进来，旧的照删，新的不动
+    const old = gone.flatMap((session) => this.journal.turns(session));
+    if (!gone.length) return;
+    await this.locked(() => {
+      const late = gone.filter((session) => this.journal.deleted.has(session)).flatMap((session) => this.journal.turns(session));
+      this.journal.forgetTurns([...new Set([...old, ...late])]);
+    });
   }
 
   /** 同一编号的会话又存进来了（恢复、导入） */
@@ -658,7 +665,7 @@ export class ExecFiles {
 
   /** 清掉会话已经不在的备份：导入替换了历史，或上次删到一半程序就退出了。exists(会话) 说还在不在。 */
   async forgetMissing(exists, among = this.journal?.sessions() ?? []) {
-    for (const session of among) if (!exists(session)) await this.forgetSession(session);
+    await this.forgetSession(...among.filter((session) => !exists(session)));
   }
 
   /** 退出前等进行中的回合收尾，登记好已经做的改动 */
