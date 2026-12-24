@@ -272,8 +272,11 @@ export class SkillLibrary {
 
   #record(entry) {
     mkdirSync(this.versionDir, { recursive: true });
-    const id = `skv_${Date.now().toString(36)}_${randomBytes(4).toString('hex')}`;
-    writeFileSync(join(this.versionDir, `${id}.json`), JSON.stringify({ id, at: Date.now(), ...entry }), 'utf8');
+    // 版本按编号排先后：同一毫秒里的两次操作也要分出顺序
+    const at = Math.max(Date.now(), (this.lastVersionAt ?? 0) + 1);
+    this.lastVersionAt = at;
+    const id = `skv_${at.toString(36)}_${randomBytes(4).toString('hex')}`;
+    writeFileSync(join(this.versionDir, `${id}.json`), JSON.stringify({ id, at, ...entry }), 'utf8');
     this.#prune();
     return id;
   }

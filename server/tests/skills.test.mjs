@@ -116,6 +116,23 @@ test('撤销：回到改前；文件之后又改过就拒绝；撤销新建等�
   }
 });
 
+test('同一毫秒里的多次修改，版本先后不乱', (t) => {
+  t.mock.method(Date, 'now', () => 1_800_000_000_000);
+  const { skills, cleanup } = library();
+  try {
+    const ids = [create(skills).versionId];
+    const reads = new Set(['apk-安全检查/SKILL.md']);
+    let text = '解包';
+    for (let i = 0; i < 8; i += 1) {
+      ids.push(skills.manage({ action: 'patch', name: 'apk-安全检查', old_text: text, new_text: `拆包${i}` }, { reads }).versionId);
+      text = `拆包${i}`;
+    }
+    assert.deepEqual(skills.versions({ skill: 'apk-安全检查' }).map((item) => item.id), ids.reverse());
+  } finally {
+    cleanup();
+  }
+});
+
 test('附件删除可撤销', () => {
   const { skills, cleanup } = library();
   try {
