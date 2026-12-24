@@ -7,7 +7,6 @@ import { EXEC_HISTORY_RESULT } from './tools/exec-history.mjs';
 // OpenAI 兼容的 /chat/completions 流式请求，再把返回流翻译回标准 Anthropic SSE。
 // 设计见 docs/design/04-外部接口.md。对话内容会离开本机，只在用户显式配置并切换后使用。
 
-const CONNECT_TIMEOUT_MS = 20_000;
 const MAX_ERROR_TEXT = 500;
 const clientStatus = (status) => [400, 401, 402, 403, 404, 413, 429].includes(status) ? status : 502;
 const unsupportedToolTargets = new Set();
@@ -160,7 +159,7 @@ function assistantWithTools(blocks, archived, boundary, outsideSources, archived
  *   chat_template_kwargs → 原样带上 chat_template_kwargs
  *   none                 → 不带任何思考开关
  */
-/** archivedSources：正文已归档、没发给模型的外部资料。改文件和命令不看它，写记忆要看（读过的话已经留在对话里）。 */
+/** archivedSources：正文已归档、没发给模型的外部资料。改文件和隔离命令不看它；本机命令和写记忆要看（读过的话已经留在对话里）。 */
 export function toChatCompletions(body, { model, thinkingToggle, archived, boundary, outsideSources, archivedSources }) {
   if (!isObject(body) || !Array.isArray(body.messages)) {
     throw new RemoteInputError('请求体必须是带 messages 数组的 JSON 对象');
@@ -600,7 +599,8 @@ export async function handleRemoteBody(body, req, res, { remote, profile, replyH
   req.on('aborted', cancel);
   res.on('close', onClose);
 
-  const connectTimer = setTimeout(cancel, CONNECT_TIMEOUT_MS);
+  // 不另设超时：fetch 自己限制建立连接的时间。首字可能很久才来（本机服务冷启动装模型、读长对话），
+  // 不能算成连不上；工具循环那条路也是这样。
   try {
     let response;
     try {
@@ -609,8 +609,6 @@ export async function handleRemoteBody(body, req, res, { remote, profile, replyH
       if (res.destroyed) return;
       sendError(res, 502, `连不上${name}：${error.cause?.code ?? error.name}`);
       return;
-    } finally {
-      clearTimeout(connectTimer);
     }
 
     if (!response.ok) {
@@ -686,7 +684,6 @@ export async function handleRemoteBody(body, req, res, { remote, profile, replyH
       sendError(res, 502, message, error instanceof RemoteStreamInterrupted ? 'stream_interrupted' : 'api_error');
     }
   } finally {
-    clearTimeout(connectTimer);
     req.off('aborted', cancel);
     res.off('close', onClose);
   }

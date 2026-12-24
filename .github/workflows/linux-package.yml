@@ -1,0 +1,72 @@
+name: linux-package
+
+# 打 Linux 安装包并装上试一遍；产物在这次运行的 Artifacts 里，不会发布
+on:
+  push:
+    branches: [linux-port]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.x'
+          cache: pnpm
+          cache-dependency-path: |
+            web/pnpm-lock.yaml
+            desktop/pnpm-lock.yaml
+
+      - name: Build web
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          node build-local.mjs
+
+      - name: Build packages
+        working-directory: desktop
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec electron-builder --linux --publish never
+          ls -l release
+
+      - name: Install the deb
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q ./desktop/release/*.deb xvfb
+          dpkg -L model-workbench-desktop 2>/dev/null | grep -E 'service.mjs|apparmor|\.desktop$' || true
+
+      - name: Backend starts without a desktop
+        run: |
+          export ELECTRON_RUN_AS_NODE=1 WORKBENCH_PORT=8193 WORKBENCH_DATA_DIR=$RUNNER_TEMP/data WORKBENCH_LOG_DIR=$RUNNER_TEMP/logs WORKBENCH_WEB_DIR=/opt/Inkfall/resources/web
+          /opt/Inkfall/inkfall /opt/Inkfall/resources/server/index.mjs & pid=$!
+          curl -sf --retry 20 --retry-delay 1 --retry-connrefused http://127.0.0.1:8193/api/profile
+          curl -sf http://127.0.0.1:8193/ | grep -qi '<html'
+          kill $pid; wait $pid || true
+
+      - name: Desktop app starts
+        run: |
+          xvfb-run -a /opt/Inkfall/inkfall > "$RUNNER_TEMP/app.log" 2>&1 &
+          curl -sf --retry 30 --retry-delay 1 --retry-connrefused http://127.0.0.1:8093/api/profile || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+          sleep 3
+          pgrep -f 'inkfall.*--type=renderer' > /dev/null || { cat "$RUNNER_TEMP/app.log"; exit 1; }
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: inkfall-linux-x64
+          path: |
+            desktop/release/*.deb
+            desktop/release/*.tar.gz
+          compression-level: 0
+          retention-days: 7

@@ -1154,6 +1154,55 @@ for (const [index, [name, args, label]] of outsideCases.entries()) {
   });
 }
 
+test('外部资料的结果被剔除、整条回复变空：来源标记仍在，会话授权不自动放行', async (t) => {
+  const f = cloudFixture(t);
+  const grant = await f.open().proposal('write_file', write('grant.txt'));
+  await decide(f.hub, grant.event, 'allow_session');
+  ok(await grant.result);
+  const url = 'https://example.test/page';
+  const source = 'fetch_url ' + url;
+  const outside = { x_untrusted: true, x_outside_source: source };
+  const page = (id, metadata = outside) => useAndResult('fetch_url', { url }, 'web material', id, metadata);
+  const user = { role: 'user', content: '接着' };
+  const recall = useAndResult('recall_tool_result', { id: '不存在' }, 'web material', 'r1', outside);
+  const text = { type: 'text', text: '看完了' };
+  const cases = {
+    '只有工具调用': [page('a')],
+    '还有正文（对照）': [{ role: 'assistant', content: [...page('a').content, text] }],
+    '连着两条都变空': [page('a'), page('b')],
+    '编号重复': [page('a'), user, page('a')],
+    '编号重复，旧记录没有标记字段': [page('a', {}), user, page('a', {})],
+    '取回对象不明': [recall]
+  };
+  // 联网关着：fetch_url 的旧结果不再发给模型
+  f.config.tools.web = false;
+  for (const [name, history] of Object.entries(cases)) {
+    const turn = await modelTurn(f, [[['write_file', write('tainted.txt')]]], {
+      history: [user, ...history], onCard: (card) => decide(f.hub, card, 'deny')
+    });
+    assert.doesNotMatch(JSON.stringify(turn.sent[0]), /web material/, name);
+    assert.equal(turn.cards.length, 1, name);
+    assert.equal(turn.cards[0].autoApproved, undefined, name);
+    assert.deepEqual(turn.cards[0].outsideSources, [source], name);
+    assert.equal(f.exists('tainted.txt'), false, name);
+  }
+  // 对照：没读过外部资料，照常按会话授权放行
+  const clean = await modelTurn(f, [[['write_file', write('clean.txt')]]], { history: [user, { role: 'assistant', content: '好' }] });
+  assert.equal(clean.cards[0].autoApproved, true);
+  // 续写时最后一条就是这样的回复：标记退到前一条上，不发空消息
+  const toolset = buildToolset({ config: f.config, route: f.config.route, profile, sessionId: SESSION, execFiles: f.exec, store: { logToolCall() {} } });
+  const { body } = filterToolHistory({ messages: [user, page('a')] }, toolset);
+  assert.equal(body.messages.length, 1);
+  assert.deepEqual(body.messages[0][OUTSIDE_MESSAGE_SOURCES], [source]);
+  assert.equal(user[OUTSIDE_MESSAGE_SOURCES], undefined, '不改传进来的消息');
+  const marks = (content) => filterToolHistory({ messages: [{ role: 'assistant', content }, user] }, toolset).body.messages
+    .map((message) => message[OUTSIDE_MESSAGE_SOURCES]);
+  assert.deepEqual(marks([page('a').content[1]]), [[source]], '原调用被裁掉，只剩结果');
+  assert.deepEqual(marks([{ type: 'server_tool_use', id: 's', name: 'web_search', input: { query: '天气' } },
+    { type: 'web_search_tool_result', tool_use_id: 's', content: [{ type: 'web_search_result', title: 't', url }] }]),
+  [['web_search 天气']], '网页搜索卡片');
+});
+
 test('URL image bytes and plugin-injected blocks taint current and historical context; user attachments and text do not', async (t) => {
   const f = cloudFixture(t);
   const pending = await f.open().proposal('write_file', write('grant.txt'));

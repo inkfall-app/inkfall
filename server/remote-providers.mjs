@@ -38,6 +38,15 @@ const sameOrigin = (a, b) => {
   }
 };
 
+/** 本机上的服务（Ollama、LM Studio 等）通常没有密钥，不填也算配好。和 config.mjs 允许 http 的范围一致。 */
+function isLocalService(baseUrl) {
+  try {
+    return ['127.0.0.1', 'localhost'].includes(new URL(baseUrl).hostname);
+  } catch {
+    return false;
+  }
+}
+
 /** 换了服务（地址的源变了）：用户填的充值页和识别结果都作废 */
 function dropTopUp(provider) {
   delete provider.topUpUrl;
@@ -115,9 +124,11 @@ function view(config, state) {
         host = new URL(item.baseUrl).host;
       } catch { /* 留空 */ }
       const keySet = isActive ? config.remote.apiKey !== '' : loadKeyFile(config.dataDir, providerKeyFile(item.id)) !== '';
+      const keyOptional = isLocalService(item.baseUrl);
       return {
         id: item.id, name: item.name, preset: item.preset, baseUrl: item.baseUrl, model: item.model, host,
-        topUpUrl: item.topUpUrl ?? '', keySet, active: isActive, configured: keySet && item.model !== '' && item.baseUrl !== ''
+        topUpUrl: item.topUpUrl ?? '', keySet, keyOptional, active: isActive,
+        configured: (keySet || keyOptional) && item.model !== '' && item.baseUrl !== ''
       };
     })
   };

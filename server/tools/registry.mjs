@@ -321,8 +321,6 @@ export function buildToolset({
       if (!ctx.execTrusted) {
         const problem = execWsl ? execWsl.problem() : 'WSL2 隔离后端不可用';
         if (problem) return problem;
-      } else if (process.platform !== 'win32') {
-        return '信任模式只支持 Windows';
       }
     }
     const execSearch = execEnabled && route === 'remote' && tool.name === 'web_search';

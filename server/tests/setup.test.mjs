@@ -80,8 +80,8 @@ test('本地路径优先级为界面、config.local.json、默认配置，保存
   const uiExe = join(f.dir, 'ui-engine.EXE');
   const uiDir = join(f.dir, 'ui-models');
   const command = { exe: localExe, args: ['--port', '{port}'], cwd: f.dir };
-  writeFileSync(localExe, '');
-  writeFileSync(uiExe, '');
+  writeFileSync(localExe, '', { mode: 0o755 });
+  writeFileSync(uiExe, '', { mode: 0o755 });
   mkdirSync(localDir);
   mkdirSync(uiDir);
   mkdirSync(join(uiDir, 'nested'));
@@ -147,7 +147,7 @@ test('初始设置状态反映配置，已跳过和已完成都会写入会话�
   assert.deepEqual(f.saved('setup'), { done: true, skipped: true });
 
   const exe = join(f.dir, 'llama-server.exe');
-  writeFileSync(exe, '');
+  writeFileSync(exe, '', { mode: 0o755 });
   writeFileSync(join(f.dir, 'model.gguf'), '');
   writeFileSync(f.localPath, JSON.stringify({ remote: { baseUrl: 'http://127.0.0.1:1234/v1', model: 'test' } }));
   f.restart();

@@ -334,7 +334,8 @@ export async function handleDiagnosticsApi(method, pathname, { config, sessionSt
       ['engine', say('引擎与接口', 'Engine and APIs'), 11_000, () => checkEngine(config, managers, say)],
       ['sessions', say('会话库完整性', 'Session database integrity'), 7500,
         () => checkSessionDatabase(join(config.dataDir, 'workbench.db'), say)],
-      ['wsl', 'WSL', 4000, (signal) => checkWsl(config.exec.wsl, say, signal)]
+      // 只有 Windows 有 WSL
+      ...(process.platform === 'win32' ? [['wsl', 'WSL', 4000, (signal) => checkWsl(config.exec.wsl, say, signal)]] : [])
     ];
     const specific = check?.startsWith('mcp-') && mcpIdPattern.test(check.slice(4)) ? 'mcp' : check;
     const selected = check ? definitions.filter(([id]) => id === specific) : definitions;

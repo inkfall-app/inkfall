@@ -5,6 +5,10 @@ const CALL_BLOCKS = new Set(['tool_use', 'server_tool_use']);
 const RESULT_BLOCKS = new Set(['tool_result', 'web_fetch_tool_result', 'web_search_tool_result']);
 const EXEC_HISTORY_NOTE = '这是往轮的执行记录，正文和输出已省略。回执标记为完成的操作确实已执行，无需重做。';
 
+function withSources(message, sources) {
+  return { ...message, [OUTSIDE_MESSAGE_SOURCES]: [...(message[OUTSIDE_MESSAGE_SOURCES] ?? []), ...sources] };
+}
+
 /** 在发送或归档前检查历史卡片。取回时按原工具重新查当前权限。 */
 export function filterToolHistory(body, toolset, boundary) {
   if (!Array.isArray(body.messages)) return { body };
@@ -23,15 +27,22 @@ export function filterToolHistory(body, toolset, boundary) {
     }
   }
   const origins = new Map();
+  const uses = new Map(); // 被剔除的调用（编号重复、取回对象不明）没有 origin，判断结果来源时用原调用
   const messages = [];
+  let carried = []; // 整条被丢掉的消息留下的来源标记，挂到下一条消息上
+  const push = (message) => {
+    messages.push(carried.length ? withSources(message, carried) : message);
+    carried = [];
+  };
   for (const message of body.messages) {
     if (!Array.isArray(message?.content)) {
-      messages.push(message);
+      push(message);
       continue;
     }
     const dropped = [];
     const content = message.content.flatMap((block) => {
       if (CALL_BLOCKS.has(block?.type)) {
+        if (typeof block.id === 'string') uses.set(block.id, block.name === 'web_fetch' ? { ...block, name: 'fetch_url' } : block);
         if (message.role !== 'assistant' || typeof block.id !== 'string' || duplicates.has(block.id)) return [];
         let origin;
         if (block.name === 'recall_tool_result') origin = origins.get(block.input?.id);
@@ -68,8 +79,10 @@ export function filterToolHistory(body, toolset, boundary) {
         const origin = origins.get(block.tool_use_id);
         // 工具现在不可用（比如关了联网），结果不再发出；但「这段对话读过外部资料」要记着，
         // 否则写记忆确认、放手审批、复盘这些保护会以为对话很干净
-        if (origin?.reason && !origin.exec && block.type === 'tool_result') {
-          const { outsideSource } = historyToolResult(block, { name: origin.name, input: origin.args });
+        const use = origin ? { name: origin.name, input: origin.args } : uses.get(block.tool_use_id) ??
+          (typeof block.x_outside_source === 'string' ? {} : undefined); // 原调用已被裁掉，只剩写明来源的结果
+        if (use && (!origin || origin.reason) && !origin?.exec) {
+          const { outsideSource } = historyToolResult(block, use);
           if (outsideSource) dropped.push(outsideSource);
         }
         if (!origin || origin.reason || origin.exec) return [];
@@ -87,11 +100,12 @@ export function filterToolHistory(body, toolset, boundary) {
       }
       return [block];
     });
-    const kept = dropped.length
-      ? { ...message, content, [OUTSIDE_MESSAGE_SOURCES]: [...(message[OUTSIDE_MESSAGE_SOURCES] ?? []), ...dropped] }
-      : { ...message, content };
-    if (content.length > 0 || message.role !== 'assistant') messages.push(kept);
+    const kept = dropped.length ? withSources({ ...message, content }, dropped) : { ...message, content };
+    // 只有工具调用、又全被剔除的回复不能空着发出去，但标记不能跟着丢
+    if (content.length > 0 || message.role !== 'assistant') push(kept);
+    else carried.push(...(kept[OUTSIDE_MESSAGE_SOURCES] ?? []));
   }
+  if (carried.length && messages.length) messages.push(withSources(messages.pop(), carried));
   return {
     body: { ...body, messages },
     callIds: seen,

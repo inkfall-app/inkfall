@@ -1,4 +1,5 @@
 import http from 'node:http';
+import { chmodSync, existsSync, mkdirSync, readdirSync } from 'node:fs';
 import {
   loadConfig,
   validateStartOverrides
@@ -606,6 +607,7 @@ async function handleApi(req, res, url, config, rawPath) {
       throw new HttpError(400, '需要先预览，再确认撤销');
     }
     try {
+      await execFiles.turnSettled(undo[1]);
       if (req.method === 'GET' && searchParams.has('status')) {
         sendJson(res, 200, { available: execFiles.hasChanges(undo[1], searchParams.get('session')) },
           { 'cache-control': 'no-store' });
@@ -1357,6 +1359,17 @@ async function main() {
 
   const loaded = loadConfig(process.env, {
     readSavedRemote(dataDir) {
+      // Linux / macOS 上数据目录只给自己看（聊天记录、密钥），建库之前就收紧。Windows 靠用户目录的权限和密钥加密。
+      if (process.platform !== 'win32') {
+        try {
+          // 目录原来就有、里面又没有我们的库：可能是和别人共用的，不去改它
+          const ours = !existsSync(dataDir) || existsSync(resolvePath(dataDir, 'workbench.db'));
+          mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+          if (ours || readdirSync(dataDir).length === 0) chmodSync(dataDir, 0o700);
+        } catch (error) {
+          console.warn(`数据目录权限没能收紧：${error.message}`);
+        }
+      }
       sessionStore = new SessionStore(resolvePath(dataDir, 'workbench.db'));
       return readSavedRemote(dataDir, sessionStore);
     }

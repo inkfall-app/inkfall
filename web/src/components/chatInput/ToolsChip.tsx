@@ -173,6 +173,10 @@ const Drawer = ({ info, incognito, onMore }: { info: ToolsInfo; incognito: boole
   const settings = useToolsInfo((state) => state.info?.settings) ?? info.settings
   const locked = useToolsInfo((state) => state.info?.locked) ?? info.locked
   const { busy, error, apply } = useApplyToolSettings()
+  // 说明要和命令实际在哪儿跑一致：本机模式没有隔离副本，也没有「批准后才写回」
+  const commandHint: TranslationKey = settings.workspace && settings.execTrustedWorkspace === settings.workspace
+    ? 'toolsDrawerExecHostHint'
+    : info.execBackend.supported === false ? 'toolsExecCommandHostHint' : 'toolsDrawerExecCommandHint'
 
   const groups = new Map<string, string[]>()
   const groupNames = new Map<string, string>()
@@ -192,7 +196,7 @@ const Drawer = ({ info, incognito, onMore }: { info: ToolsInfo; incognito: boole
           <label key={key} className={drawer.row}>
             <span className={drawer.text}>
               <span>{t(label)}</span>
-              <span className={drawer.hint}>{t(locked.includes(key) ? 'toolsLocked' : hint)}</span>
+              <span className={drawer.hint}>{t(locked.includes(key) ? 'toolsLocked' : key === 'execCommand' ? commandHint : hint)}</span>
             </span>
             <Switch
               checked={settings[key]}

@@ -8,6 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import http from 'node:http';
 import { validateStartOverrides } from './config.mjs';
+import { killProcessTree } from './process-tree.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -199,7 +200,7 @@ export class LlamaManager extends EventEmitter {
     if (this.kind === 'embed' && !model) return '还没有配置嵌入模型';
     if (this.kind === 'vision' && (!model || !this.section.mmproj)) return '还没有配置本地看图模型和投影文件';
     if (!this._command(model) && !this._executable(model)) {
-      return '还没有配置本地引擎，请到「设置 → 本地模型」填写 llama-server.exe 的路径';
+      return '还没有配置本地引擎，请到「设置 → 本地模型」填写 llama-server 的路径';
     }
     if (!model) return '还没有选择本地模型，请从模型列表选择 GGUF 文件';
     return null;
@@ -439,7 +440,9 @@ export class LlamaManager extends EventEmitter {
           }
         } else if (!run.processExited && Number.isInteger(child.pid)) {
           try {
-            process.kill(child.pid);
+            if (run.treeKill) killProcessTree(child.pid);
+            // Windows 上本来就是立刻结束；Linux 上 SIGTERM 要等引擎算完手上这一批，忙的时候十几秒都停不下来
+            else process.kill(child.pid, 'SIGKILL');
           } catch (error) {
             if (error.code !== 'ESRCH') {
               this._record('err', `首次停止失败：${messageOf(error)}`, run);

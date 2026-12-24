@@ -1,7 +1,10 @@
 // 信任模式的危险命令识别（设计 15 乙）。只看程序名和参数原文，认不出变量、别名、拼接、
-// 先写脚本再运行、编码后的命令等变形写法。真正的兜底是逐次审批、读外部资料后降权和撤销。
+// 先写脚本再运行、编码后的命令等变形写法。真正的兜底是审批、读外部资料后先问一次和撤销。
 
-import { basename, isAbsolute, relative, resolve, win32 } from 'node:path';
+import { win32 } from 'node:path';
+import { classifyPosixCommand } from './exec-danger-posix.mjs';
+
+const { basename, isAbsolute, relative, resolve } = win32; // 这个文件只管 Windows；在别的系统上测也按 Windows 路径算
 
 // 直接拒绝：动系统、动磁盘、动账户和权限。
 const BLOCK = [
@@ -78,7 +81,8 @@ const isDriveRoot =(path) => /^[a-z]:[\\/]?$/i.test(path) || /^\\\\[^\\]+\\[^\\]
  * 判断一条本机命令。file 是解析后的完整程序路径。
  * 返回 { block: 原因 } 直接拒绝，{ ask: [原因...] } 必须逐次确认，或 {}。
  */
-export function classifyNativeCommand(file, args, workspace) {
+export function classifyNativeCommand(file, args, workspace, platform = process.platform) {
+  if (platform !== 'win32') return classifyPosixCommand(file, args, workspace);
   const program = basename(file).toLowerCase();
   const text = [program, ...args].join(' ').toLowerCase();
   for (const [pattern, reason] of BLOCK) if (pattern.test(text)) return { block: reason };

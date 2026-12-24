@@ -23,6 +23,7 @@ import { execCallRecord, execContinuationInput, execHistoryStatus } from './exec
 import { searchInput } from './web.mjs';
 import { createUntrustedBoundary, UNTRUSTED_SYSTEM_INCLUDED, WORKSPACE_READ_TOOLS, withUntrustedSystem } from './untrusted.mjs';
 import { createTurnStats } from '../review.mjs';
+import { trackTurn } from './stopped-receipts.mjs';
 
 // 工具循环：问模型 → 执行本轮允许的工具 → 结果接回去再问，直到它不再调工具。
 // 外部接口路由和本地模型路由（llama.cpp 的 OpenAI 兼容端点）共用。
@@ -360,6 +361,8 @@ export async function runToolLoop(body, req, res, {
   const onClose = () => { if (!res.writableEnded) cancel(); };
   req.on('aborted', cancel);
   res.on('close', onClose);
+  const turnReceipts = trackTurn(sessionId, controller.signal);
+  const receiptBlocks = []; // 最近的工具回执；用户停止时留给下一轮
   // 工具拿到的：中止信号（用户停止回复）、审批入口（只在流已经开始后才会被调用）
   const send = sseSender(res);
   const approvalSignal = toolset.ctx.modeSignal
@@ -693,7 +696,9 @@ export async function runToolLoop(body, req, res, {
       }
       // 执行前统一分配编号，调用卡、回执、审批和续问必须一一对应。
       const wanted = [...calls.entries()].sort(([a], [b]) => a - b).map(([, call]) => call);
+      turnReceipts.reserve(usedIds);
       const parsedArgs = prepareCalls(wanted, usedIds);
+      turnReceipts.claim(wanted.map((call) => call.id));
       const execCalls = wanted.map((call, index) => {
         const args = parsedArgs[index];
         const record = execCallRecord(call.name, args);
@@ -751,7 +756,11 @@ export async function runToolLoop(body, req, res, {
       const outcomes = await runBatch(toolset, wanted, parsedArgs, execReading);
       for (const item of outcomes) webOrigins?.noteResult(item.call.id, item.content, item.isError);
       const stuck = checkProgress(outcomes);
-      if (controller.signal.aborted) return;
+      if (controller.signal.aborted) {
+        // 按实际发生的记，不套用此刻的权限；下一轮发给模型前 filterToolHistory 会按当时的权限再过滤
+        for (const [index, item] of outcomes.entries()) receiptBlocks.push(toolResultBlock(item, null, execCalls[index]));
+        return;
+      }
 
       if (!taskValid()) return taskRevoked();
       const enteringReadOnly = !startedReadOnly && toolset.isReadOnly();
@@ -776,27 +785,11 @@ export async function runToolLoop(body, req, res, {
         if (!blocked && (result.workspaceRead || (WORKSPACE_READ_TOOLS.has(name) && (!isError || result.untrusted)))) {
           readWorkspace = true;
         }
-        const execStatus = execCall ? execHistoryStatus(execCall.tool, {
-          content: result.content, is_error: isError, x_exec_status: result.execStatus
-        }) : undefined;
-        if (execCall) opsLog.note(execCall, execStatus, isError, result.content);
-        writer.block({
-          type: 'tool_result',
-          tool_use_id: item.call.id,
-          content: result.content,
-          is_error: isError,
-          x_elapsed_ms: item.elapsedMs,
-          x_repeated: item.repeated,
-          x_untrusted: result.untrusted === true,
-          x_outside_source: result.outsideSource ?? false,
-          ...(notes.length ? { x_notes: notes } : {}),
-          ...(execCall ? { x_exec_status: execStatus } : {}),
-          ...(!blocked && item.searchDisplay ? { x_search_display: item.searchDisplay } : {}),
-          ...(!blocked && item.memoryId ? { x_memory_id: item.memoryId } : {}),
-          ...(!blocked && item.memoryRevisionId ? { x_memory_revision: item.memoryRevisionId } : {}),
-          ...(!blocked && item.skillVersionId ? { x_skill_version: item.skillVersionId } : {}),
-          ...(toolOutcome(item, blocked) ? { x_outcome: toolOutcome(item, blocked) } : {})
-        });
+        const receiptBlock = toolResultBlock(item, blocked, execCall, notes);
+        if (execCall) opsLog.note(execCall, receiptBlock.x_exec_status, isError, result.content);
+        writer.block(receiptBlock);
+        receiptBlocks.push(receiptBlock);
+        if (receiptBlocks.length > MAX_CALLS_PER_ROUND * 2) receiptBlocks.shift();
         const replyNotes = [
           ...notes, ...(!blocked && item.repeated && !item.merged ? [REPEAT_NOTE] : []),
           ...(!blocked && item.turnNotice ? [item.turnNotice] : [])
@@ -861,9 +854,36 @@ export async function runToolLoop(body, req, res, {
   } finally {
     if (activeTurns.get(sessionId) === turnState) activeTurns.delete(sessionId);
     execTurn?.dispose();
+    turnReceipts.end(receiptBlocks);
     req.off('aborted', cancel);
     res.off('close', onClose);
   }
+}
+
+/** 一次调用的回执块：发给页面，用户停止时也留给下一轮。 */
+function toolResultBlock(item, blocked, execCall, notes = []) {
+  const result = blocked ? { content: blocked } : item;
+  const isError = Boolean(blocked) || item.isError;
+  const outcome = toolOutcome(item, blocked);
+  return {
+    type: 'tool_result',
+    tool_use_id: item.call.id,
+    content: result.content,
+    is_error: isError,
+    x_elapsed_ms: item.elapsedMs,
+    x_repeated: item.repeated,
+    x_untrusted: result.untrusted === true,
+    x_outside_source: result.outsideSource ?? false,
+    ...(notes.length ? { x_notes: notes } : {}),
+    ...(execCall ? { x_exec_status: execHistoryStatus(execCall.tool, {
+      content: result.content, is_error: isError, x_exec_status: result.execStatus
+    }) } : {}),
+    ...(!blocked && item.searchDisplay ? { x_search_display: item.searchDisplay } : {}),
+    ...(!blocked && item.memoryId ? { x_memory_id: item.memoryId } : {}),
+    ...(!blocked && item.memoryRevisionId ? { x_memory_revision: item.memoryRevisionId } : {}),
+    ...(!blocked && item.skillVersionId ? { x_skill_version: item.skillVersionId } : {}),
+    ...(outcome ? { x_outcome: outcome } : {})
+  };
 }
 
 /**

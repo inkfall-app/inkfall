@@ -256,6 +256,21 @@ test('端到端：think-tags 档案把正文里的 <think> 拆成思考块', asy
   });
 });
 
+test('端到端：首字很久才来也不算连不上（本机服务冷启动装模型、读长对话）', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  await withUpstream(async (req, res) => {
+    await readBody(req);
+    t.mock.timers.tick(120_000);
+    await new Promise((resolve) => setImmediate(resolve));
+    res.writeHead(200, { 'content-type': 'text/event-stream' });
+    res.end(sse([{ choices: [{ delta: { content: '好' }, finish_reason: 'stop' }] }, '[DONE]']));
+  }, async ({ post }) => {
+    const response = await post({ messages: [{ role: 'user', content: 'hi' }] });
+    assert.equal(response.status, 200);
+    assert.match(await response.text(), /好/);
+  });
+});
+
 test('端到端：上游报错时状态码和原因透传，不泄露密钥', async () => {
   await withUpstream((req, res) => {
     req.resume();

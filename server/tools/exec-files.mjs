@@ -1,11 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { link, mkdir, open, opendir, rename, rmdir, unlink } from 'node:fs/promises';
+import { link, lstat, mkdir, open, opendir, rename, rmdir, unlink } from 'node:fs/promises';
 import { realpathSync } from 'node:fs';
-import { isAbsolute, join, relative, resolve } from 'node:path';
+import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { validId } from '../sessions/store.mjs';
 import { ToolError } from './files.mjs';
 import { fileDiff } from './exec-diff.mjs';
-import { ExecGrants, fileGrantScope } from './exec-grants.mjs';
+import { ExecGrants, fileGrantScope, OUTSIDE_SCOPE } from './exec-grants.mjs';
 import { runsByItself } from './exec-danger.mjs';
 import { ExecJournal } from './exec-journal.mjs';
 import { DEFAULT_EXEC_LIMITS } from './exec-limits.mjs';
@@ -18,6 +18,12 @@ const POLICY = 1;
 const CHECK_MS = 5000;
 const BOM = Buffer.from([0xef, 0xbb, 0xbf]);
 const UTF8 = new TextDecoder('utf-8', { fatal: true });
+
+/** 停止时刻及之后动过。1 ms 是给文件时间精度留的余量 */
+async function touchedSince(full, stoppedAt) {
+  const { mtimeMs, ctimeMs, birthtimeMs } = await lstat(full);
+  return Math.max(mtimeMs, ctimeMs, birthtimeMs) >= stoppedAt - 1;
+}
 const TURN_ID = /^exec_[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/;
 const toolNames = new Set(['write_file', 'edit_file']);
 
@@ -117,6 +123,7 @@ export class ExecFiles {
     this.scope = new AbortController();
     this.grants = new ExecGrants();
     this.active = new Set();
+    this.finishing = new Map(); // 进行中的轮次 → 收尾时兑现的 Promise
     this.queue = Promise.resolve();
   }
 
@@ -147,9 +154,23 @@ export class ExecFiles {
         !(route === 'direct' || (route === 'remote' && outbound))) return null;
     const turn = `exec_${randomUUID()}`;
     this.active.add(turn);
+    this.finishing.set(turn, Promise.withResolvers());
     return { turn, session, workspace, route, scope, outbound, policy: POLICY, calls: 0, commands: 0, commandMs: 0,
       limits: Object.freeze({ ...limits }), toolQueue: Promise.resolve(), repeatError: null, toolsDisabled: false,
-      dispose: () => this.active.delete(turn) };
+      dispose: () => {
+        this.active.delete(turn);
+        this.finishing.get(turn)?.resolve();
+        this.finishing.delete(turn);
+      } };
+  }
+
+  /** 等这一轮收尾。用户点停止后页面立刻来问能不能撤销，而结束进程、登记改动还要一两秒。 */
+  async turnSettled(turn, timeoutMs = 20_000) {
+    const pending = this.finishing.get(turn);
+    if (!pending) return;
+    let timer;
+    await Promise.race([pending.promise, new Promise((resolve) => { timer = setTimeout(resolve, timeoutMs); })]);
+    clearTimeout(timer);
   }
 
   async inspect(root, path, check, allowMissing) {
@@ -177,20 +198,32 @@ export class ExecFiles {
     // sandboxSafe：断网、默认内存的隔离命令。碰不到真实文件也连不了网，按设置直接放行（写回另有确认）
     const approve = async (info, approvalSignal, scope, autoEligible = true, { sandboxSafe = false, writePaths = [] } = {}) => {
       guard();
-      const outside = ctx.execReading?.outside ?? [];
+      // 本机命令没有隔离，所以正文已归档的外部资料也算；改文件能撤销，隔离命令碰不到真实文件，只看当前还在的。
+      const outside = [...new Set([...(ctx.execReading?.outside ?? []),
+        ...(info.command?.backend === 'native' ? ctx.execReading?.archived ?? [] : [])])];
       const grant = ctx.execGrantBinding;
-      const available = (binding.route === 'remote' || (binding.route === 'direct' && ctx.execLocalGrants === true)) && scope && !outside.length && grant && ctx.getExecGrantPolicy?.() === grant.policy;
+      const valid = Boolean(grant && ctx.getExecGrantPolicy?.() === grant.policy);
+      const grantable = Boolean(scope && valid &&
+        (binding.route === 'remote' || (binding.route === 'direct' && ctx.execLocalGrants === true)));
+      // 用户在这个对话里点过「继续放行」，就不再因为读过外部资料而问（2026-12-24 用户定）。
+      const cleared = !outside.length || (valid && this.grants.outsideTrusted(grant));
+      const matched = grantable && autoEligible && this.grants.matches(grant, scope);
       const release = grant && scope && autoEligible && ctx.getExecGrantPolicy?.() === grant.policy
         ? this.grants.release(grant.session, grant.policy) : null;
-      // 读过外部资料后不能按会话放行，但改文件可以「这一轮都允许」（2026-12-22 用户定）。
+      // 命令卡上可以选继续放行。resume：本来就会自动放行，只是因为外部资料停下；new：连同这个程序一起授权。
+      const outsideGrant = cleared || !info.command || !grant ? null
+        : release || matched ? 'resume' : grantable ? 'new' : null;
+      const available = Boolean((grantable && cleared) || outsideGrant);
+      // 读过外部资料后，改文件可以「这一轮都允许」（2026-12-22 用户定）。
       // 命令、会被自动执行的文件不算；本机模型没开会话授权时照旧每次都问。
       const canGrant = grant && ctx.getExecGrantPolicy?.() === grant.policy &&
         (binding.route === 'remote' || ctx.execLocalGrants === true || release);
-      const turnGrant = Boolean(outside.length && canGrant && writePaths.length && !writePaths.some(runsByItself));
+      const turnGrant = Boolean(!cleared && canGrant && writePaths.length && !writePaths.some(runsByItself));
       const card = {
         ...info,
         ...(binding.outbound ? { outbound: binding.outbound } : {}),
         ...(available ? { sessionGrant: scope } : {}),
+        ...(outsideGrant ? { outsideGrant } : {}),
         ...(turnGrant ? { turnGrant: true } : {}),
         ...(outside.length
           ? { outsideSources: outside.slice(0, 5), outsideRemaining: Math.max(0, outside.length - 5) }
@@ -198,7 +231,7 @@ export class ExecFiles {
       };
       const auto = (result, extra = {}) => {
         if (approvalSignal.aborted) return 'cancelled';
-        const { sessionGrant: _, turnGrant: __, ...preview } = card;
+        const { sessionGrant: _, turnGrant: __, outsideGrant: ___, ...preview } = card;
         ctx.mcpSend?.({ ...preview, type: 'x_approval', id: `apr_${randomUUID()}`, autoApproved: true, ...extra });
         try {
           ctx.store?.logToolCall?.({ kind: 'auto-approved', name: info.tool, result, sessionId: binding.session });
@@ -207,9 +240,9 @@ export class ExecFiles {
         }
         return 'once';
       };
-      if (sandboxSafe && ctx.execAutoOffline === true && !outside.length) return auto('sandbox-offline', { sandboxAuto: true });
+      if (sandboxSafe && ctx.execAutoOffline === true && cleared) return auto('sandbox-offline', { sandboxAuto: true });
       // 放手模式：可授权的操作当作已授权；对话里有外部资料且用户没选「本对话信任」时暂停，照常询问
-      if (release && (!outside.length || release.trustOutside)) {
+      if (release && (cleared || release.trustOutside)) {
         const result = auto('release', { release: true });
         if (result === 'once') {
           this.grants.notePaused(grant.session, []);
@@ -219,7 +252,7 @@ export class ExecFiles {
       }
       if (release) this.grants.notePaused(grant.session, outside);
       if (turnGrant && binding.turnWrites === grant.policy) return auto('turn-grant');
-      if (available && autoEligible && this.grants.matches(grant, scope)) return auto('auto-approved');
+      if (matched && cleared) return auto('auto-approved');
       const decision = await ctx.approve(card, approvalSignal);
       if (decision === 'allow_turn') {
         if (!turnGrant || approvalSignal.aborted || ctx.getExecGrantPolicy() !== grant.policy) return 'cancelled';
@@ -230,6 +263,11 @@ export class ExecFiles {
       if (decision !== 'allow_session') return decision;
       if (!available || approvalSignal.aborted || ctx.getExecGrantPolicy() !== grant.policy) return 'cancelled';
       guard();
+      if (outsideGrant) {
+        if (!this.grants.add(grant, OUTSIDE_SCOPE)) return 'cancelled';
+        this.grants.notePaused(grant.session, []);
+        if (outsideGrant === 'resume') return 'once';
+      }
       return this.grants.add(grant, scope) ? 'once' : 'cancelled';
     };
     return { binding, signal, guard, approve };
@@ -303,7 +341,8 @@ export class ExecFiles {
    * 信任模式：本机命令运行前后各扫一次工作区，把改动记进本轮日志，「撤销本轮」照常可用。
    * 返回给模型和卡片看的改动清单 [{ path, reason }]。
    */
-  recordNativeChanges(binding, before, after, check) {
+  /** stoppedAt：命令被停止或超时的时刻。此后动过的文件可能是用户自己改的，只报告，不登记撤销。 */
+  recordNativeChanges(binding, before, after, check, stoppedAt = null) {
     return this.locked(async () => {
       const reports = [];
       // 任一次扫描跳过的目录，两边都不比，免得把没扫到的文件当成新增或删除
@@ -334,6 +373,14 @@ export class ExecFiles {
             reports.push({ path, reason: `${kind}（父目录也被删除，撤销不覆盖）` });
             continue;
           }
+          // 放在读取之后查：读取以后再被改动的，撤销时的冲突检查会拦下
+          // 文件已经没了就看上级目录的时间：删除会更新它。目录里别的改动也会，这时宁可少撤
+          if (stoppedAt !== null) {
+            if (await touchedSince(current.state ? target.full : dirname(target.full), stoppedAt)) {
+              reports.push({ path, reason: `${kind}（停止后还有改动，撤销不覆盖）` });
+              continue;
+            }
+          }
           const original = old ? { bytes: old.bytes, state: old.state, mode: old.mode } : null;
           const result = this.journal.recordExternal(binding, target, original, current.state);
           reports.push({ path, reason: result === 'conflict' ? `${kind}（与本轮之前的写入冲突）` : kind });
@@ -348,6 +395,10 @@ export class ExecFiles {
           check();
           const target = await this.inspectDirectory(binding.workspace, path, check);
           if (!target.stat) throw new ToolError('目录已不存在');
+          if (stoppedAt !== null && await touchedSince(join(binding.workspace, ...path.split('/')), stoppedAt)) {
+            reports.push({ path: `${path}/`, reason: '已新建目录（停止后还有改动，撤销不覆盖）' });
+            continue;
+          }
           this.journal.recordExternalDirectory(binding, target, target.dirs.slice(0, -1), directoryId(target.stat));
           reports.push({ path: `${path}/`, reason: '已新建目录' });
         } catch (error) {

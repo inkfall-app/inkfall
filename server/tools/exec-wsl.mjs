@@ -59,7 +59,12 @@ export class ExecWsl {
   }
 
   status() {
-    return { ...this.state, distro: this.distro, busy: Boolean(this.task || this.startup || this.probing) };
+    return { ...this.state, supported: this.supported, distro: this.distro, busy: Boolean(this.task || this.startup || this.probing) };
+  }
+
+  /** 隔离运行靠 WSL2：别的系统上没有，界面据此不显示相关选项。测试会换掉 startProcess。 */
+  get supported() {
+    return process.platform === 'win32' || this.startProcess !== spawn;
   }
 
   problem() {
@@ -116,6 +121,10 @@ export class ExecWsl {
     if (this.controller.signal.aborted || this.task) return this.status();
     if (this.probing) return this.probing;
     this.reprobe = false;
+    if (!this.supported) {
+      this.state = { state: 'unavailable', available: false, reason: '隔离运行靠 WSL2，只有 Windows 上能用；这台电脑上请打开信任模式，命令会直接在本机运行' };
+      return this.status();
+    }
     this.state = { state: 'probing', available: false, reason: '正在检测 WSL2 隔离后端' };
     this.probing = (async () => {
       try {

@@ -2,6 +2,9 @@ import { readdir, stat } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { readGgufArchitecture } from './gguf.mjs';
 
+// Linux 上 Demo 和 demo 是两个文件
+const sameCase = (text) => process.platform === 'linux' ? text : text.toLowerCase();
+
 const nonChatArchitectures = new Set(['clip', 'dflash']);
 let architectureCache = new Map();
 
@@ -109,8 +112,8 @@ export async function listModels(dir, signal) {
     }
 
     const key = JSON.stringify([
-      dirname(file.path).toLowerCase(),
-      match[1].toLowerCase(),
+      sameCase(dirname(file.path)),
+      sameCase(match[1]),
       total
     ]);
 

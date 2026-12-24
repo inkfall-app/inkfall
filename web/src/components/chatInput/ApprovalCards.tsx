@@ -346,7 +346,9 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
 
   const scope = execution?.sessionGrant
   // 第二个按钮直接写明放行范围（R3），不用再在下面单独解释
-  const scopeButton = scope?.kind === 'site'
+  const scopeButton = execution?.outsideGrant === 'resume'
+    ? t('approvalOutsideResume')
+    : scope?.kind === 'site'
     ? t('approvalAllowSessionSite', { host: showDiffControls(scope.values.join('、')) })
     : scope?.kind === 'program'
     ? t(scope.packages ? 'approvalAllowSessionProgramPackages' : 'approvalAllowSessionProgram',
@@ -355,7 +357,9 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
       ? t('approvalAllowSessionWorkspace')
       : scope && t('approvalAllowSessionDirectories',
         { directories: scope.values.map((value) => showDiffControls(`${value}/`)).join('、') })
-  const scopeTip = scope?.kind === 'program'
+  const scopeTip = execution?.outsideGrant
+    ? t('approvalOutsideGrantTip')
+    : scope?.kind === 'program'
     ? t(scope.packages ? 'approvalGrantProgramPackages' : 'approvalGrantProgram', { program: showDiffControls(scope.values.join('、')) })
     : undefined
 
@@ -577,7 +581,7 @@ const Card = ({ item }: { item: ApprovalRequest }) => {
             <Button size="s" disabled={busy} onClick={() => void decideApproval(id, 'once')}>
               {t('approvalOnce')}
             </Button>
-            {scope && !execution?.outsideSources.length ? (
+            {scope ? (
               <span title={scopeTip}>
                 <Button size="s" variant="outlined" disabled={busy} onClick={() => void decideApproval(id, 'allow_session')}>
                   {scopeButton}
@@ -643,14 +647,16 @@ export const ExecGrantChips = ({ sessionId }: { sessionId: string }) => {
       <span className={styles.grantsLabel}>{t('approvalGrants')}</span>
       <ul className={styles.grantList} aria-label={t('approvalGrants')}>
         {grants.map((grant) => {
-          const value = grant.kind === 'directory'
+          const value = grant.kind === 'outside'
+            ? t('approvalGrantOutside')
+            : grant.kind === 'directory'
             ? grant.value ? `${showDiffControls(grant.value)}/` : t('approvalWorkspace')
             : showDiffControls(grant.value)
           const shown = grant.kind !== 'program' ? value : showDiffControls(programName(grant.value))
           return (
             <li key={grant.id} className={styles.grantChip} title={value}>
               <span className={styles.grantKind}>
-                {t(grant.kind === 'site' ? 'approvalGrantKindSite' : grant.kind === 'directory' ? 'approvalGrantKindFiles' :
+                {t(grant.kind === 'outside' ? 'approvalGrantKindOutside' : grant.kind === 'site' ? 'approvalGrantKindSite' : grant.kind === 'directory' ? 'approvalGrantKindFiles' :
                   grant.packages ? 'approvalGrantKindPackages' : 'approvalGrantKindProgram')}
               </span>
               <bdi className={styles.grantValue}>{shown}</bdi>

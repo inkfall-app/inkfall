@@ -72,15 +72,23 @@ export function pathParts(input) {
 export async function exactEntry(parent, name, check) {
   const key = fold(name);
   let found = false;
+  let similar = false;
   const dir = await opendir(parent);
   for await (const entry of dir) {
     check();
     if (fold(entry.name) !== key) continue;
+    // Linux 上 README 和 readme 可以并存：名字完全一致的那个在，就用它
+    if (process.platform === 'linux' && entry.name !== name) {
+      similar = true;
+      continue;
+    }
     if (entry.name !== name || found) reject('路径存在大小写或 Unicode 规范化冲突');
     // Windows directory entries expose reparse points even when lstat follows their tag.
     if (entry.isSymbolicLink()) reject('拒绝链接或重解析路径');
     found = true;
   }
+  // 只有写法相近的：多半是写错了，不另建一个
+  if (!found && similar) reject('路径存在大小写或 Unicode 规范化冲突');
   return found;
 }
 
@@ -120,6 +128,7 @@ export async function inspectDirectory(workspace, parts, protectedPaths, check, 
   if (!anchorStat.isDirectory()) reject('无法确认工作区所在卷');
   dirs.push(identity(anchorStat));
   const segments = [...rootParts, ...parts];
+  let volume = anchorStat.dev;
   for (const [index, name] of segments.entries()) {
     check();
     if (!await exactEntry(dir, name, check)) {
@@ -142,7 +151,10 @@ export async function inspectDirectory(workspace, parts, protectedPaths, check, 
     }
     dir = join(dir, name);
     stat = await localStat(dir);
-    if (!stat.isDirectory() || stat.dev !== anchorStat.dev) reject('父路径不是同一卷上的普通目录');
+    // Linux / macOS 的 /home、/tmp 常是单独的分区，走到工作区为止允许换卷；工作区里面仍须同卷。
+    const crossing = !WINDOWS && index < rootParts.length;
+    if (!stat.isDirectory() || (!crossing && stat.dev !== volume)) reject('父路径不是同一卷上的普通目录');
+    volume = stat.dev;
     dirs.push(identity(stat));
   }
   return { ...location, dirs, stat, missing: [] };

@@ -41,13 +41,15 @@ export type ToolSettingsPatch = Partial<Omit<ToolSettings, 'execLimits'>> & {
 // label / groupLabel：后端扩展工具自带的显示名，界面上没有对应翻译时用
 export type ToolEntry = { name: string; group: string; description: string; label?: string; groupLabel?: string }
 export type ExecBackend = {
+  /** 这个系统上有没有隔离运行（只有 Windows 有 WSL2） */
+  supported?: boolean
   state: 'unchecked' | 'probing' | 'available' | 'unavailable'
   reason: string | null
   busy: boolean
 }
 
 export type ExecGrantScope = { kind: 'directory' | 'program' | 'site'; values: string[]; packages?: boolean; native?: boolean }
-export type ExecGrant = { id: string; kind: ExecGrantScope['kind']; value: string; packages?: boolean; native?: boolean }
+export type ExecGrant = { id: string; kind: ExecGrantScope['kind'] | 'outside'; value: string; packages?: boolean; native?: boolean }
 
 /** 信任模式只对开启时的那个工作区生效 */
 export const execTrustedActive = (settings: ToolSettings): boolean =>

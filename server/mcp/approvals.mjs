@@ -85,7 +85,7 @@ export class ApprovalHub {
   decide(id, decision, content) {
     const entry = this.pending.get(id);
     const decisions = entry?.decisions ?? [...DECISIONS, 'allow_session', ...ELICIT_DECISIONS];
-    if (decision === 'allow_session' && entry?.info.outsideSources?.length) {
+    if (decision === 'allow_session' && entry?.info.outsideSources?.length && !entry.info.sessionGrant) {
       throw new McpInputError('已读外部资料，本次只能逐次审批');
     }
     if (!decisions.includes(decision)) throw new McpInputError(`decision 只能是 ${decisions.join(' / ')}`);

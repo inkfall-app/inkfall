@@ -8,6 +8,7 @@ import { resolveImages } from './images.mjs';
 import { handleRemoteBody } from './remote.mjs';
 import { sseSender } from './mcp/approvals.mjs';
 import { cleanWorkbenchLabel, createUntrustedBoundary, OUTSIDE_MESSAGE_SOURCES } from './tools/untrusted.mjs';
+import { restoreReceipts, stopSettled } from './tools/stopped-receipts.mjs';
 import { webOriginsFrom } from './tools/web-origin.mjs';
 import { filterToolHistory } from './tools/history.mjs';
 import { takeLocalTask } from './tools/local-task.mjs';
@@ -788,6 +789,10 @@ async function receiveMessages(req, res, ctx, modeTurn) {
     ? messageHooks(ctx.plugins, req, res, sessionId, meta.modeSignal)
     : null;
   try {
+    // 上一轮刚被停止：等它收尾，再把没送到页面的工具回执补进历史
+    await stopSettled(sessionId);
+    if (req.aborted || res.destroyed || res.writableEnded) return;
+    restoreReceipts(sessionId, before?.messages);
     if (replyHooks) {
       await replyHooks.before(before);
       if (req.aborted || (replyHooks.signal.aborted && !meta.readOnly) || res.destroyed || res.writableEnded) return;

@@ -9,8 +9,12 @@ permissions:
 
 jobs:
   test:
-    # 只在 Windows 上用过；测试不需要真模型，也不联网
-    runs-on: windows-latest
+    # 测试不需要真模型，也不联网
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4

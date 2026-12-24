@@ -9,6 +9,7 @@
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
+    "dist:linux": "electron-builder --linux",
     "pack": "electron-builder --win dir"
   },
   "devDependencies": {
@@ -29,7 +30,8 @@
     "files": [
       "main.mjs",
       "preload.cjs",
-      "package.json"
+      "package.json",
+      "build/icon.png"
     ],
     "extraResources": [
       {
@@ -58,6 +60,16 @@
       "icon": "build/icon.ico",
       "target": [
         "nsis"
+      ]
+    },
+    "linux": {
+      "icon": "build/icon.png",
+      "category": "Utility",
+      "executableName": "inkfall",
+      "maintainer": "Inkfall <noreply@users.noreply.github.com>",
+      "target": [
+        "deb",
+        "tar.gz"
       ]
     },
     "nsis": {

@@ -73,6 +73,8 @@ export type ToolApproval = ApprovalBase & {
   webAccess?: { url: string; host: string; redirected: boolean }
   outbound?: { model: string; host: string }
   sessionGrant?: ExecGrantScope
+  /** 读过外部资料后，会话授权同时表示「不再因此询问」。resume 是原有授权继续生效 */
+  outsideGrant?: 'resume' | 'new'
   /** 读过外部资料后，可以放行这一轮剩下的文件改动 */
   turnGrant?: boolean
   autoApproved: boolean
@@ -233,6 +235,7 @@ const readApproval = (type: string, payload: Record<string, unknown>): ApprovalR
         ...(webAccess ? { webAccess } : {}),
         outbound,
         sessionGrant,
+        ...(payload.outsideGrant === 'resume' || payload.outsideGrant === 'new' ? { outsideGrant: payload.outsideGrant } : {}),
         ...(payload.turnGrant === true ? { turnGrant: true } : {}),
         autoApproved: payload.autoApproved === true,
         release: payload.release === true,

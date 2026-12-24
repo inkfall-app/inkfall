@@ -460,7 +460,8 @@ test('软件源审批显示实际主机，联网与离线授权分别匹配并�
 
   const reduced = await f.turn({ extraCtx: { execReading: { outside: ['网页搜索'] } } }).prepare({ ...ARGS, packages: true });
   assert.equal(reduced.event.autoApproved, undefined);
-  assert.equal(reduced.event.sessionGrant, undefined);
+  assert.equal(reduced.event.outsideGrant, 'resume');
+  assert.deepEqual(reduced.event.sessionGrant, { kind: 'program', values: ['/usr/bin/printf'], packages: true });
   assert.deepEqual(reduced.event.outsideSources, ['网页搜索']);
   assert.equal(f.hub.decide(reduced.event.id, 'deny'), true);
   assert.equal((await reduced.result).isError, true);

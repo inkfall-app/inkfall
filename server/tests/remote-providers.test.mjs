@@ -193,3 +193,34 @@ test('充值页：认不出时返回空，一小时内不重复问', async (t) =
   assert.equal(count, 1);
   assert.equal((await f.call('POST', `/api/remote/providers/${relay.json.id}/top-up`)).status, 405);
 });
+
+test('多家接口：本机服务没有密钥也算配好，能从云端切过去；云端没密钥仍算没配好', async (t) => {
+  const f = fixture(t);
+  await f.call('POST', '/api/remote/providers', {
+    preset: 'deepseek', baseUrl: 'https://api.deepseek.com', model: 'deepseek-flash', apiKey: keyA
+  });
+  for (const baseUrl of ['http://127.0.0.1:11434/v1', 'http://localhost:1234/v1']) {
+    const { json } = await f.call('POST', '/api/remote/providers', { preset: 'ollama', baseUrl, model: 'qwen4:35b' });
+    const item = json.providers.find((p) => p.id === json.id);
+    assert.equal(item.keySet, false);
+    assert.equal(item.keyOptional, true);
+    assert.equal(item.configured, true, baseUrl);
+    const switched = await f.call('POST', `/api/remote/providers/${json.id}/activate`);
+    assert.equal(switched.status, 200);
+    assert.equal(f.config.remote.baseUrl, baseUrl);
+    assert.equal(f.config.remote.apiKey, '', '云端的密钥不能带到本机服务');
+  }
+  const cloud = await f.call('POST', '/api/remote/providers', { baseUrl: 'https://api.openai.com/v1', model: 'm' });
+  const item = cloud.json.providers.find((p) => p.id === cloud.json.id);
+  assert.equal(item.keyOptional, false);
+  assert.equal(item.configured, false);
+  // 名字里带 localhost 的外部域名不算本机
+  const fake = await f.call('POST', '/api/remote/providers', { baseUrl: 'https://localhost.example.com/v1', model: 'm' });
+  assert.equal(fake.json.providers.find((p) => p.id === fake.json.id).keyOptional, false);
+});
+
+test('多家接口：本机服务没选模型时不算配好', async (t) => {
+  const f = fixture(t);
+  const { json } = await f.call('POST', '/api/remote/providers', { preset: 'ollama', baseUrl: 'http://127.0.0.1:11434/v1' });
+  assert.equal(json.providers[0].configured, false);
+});

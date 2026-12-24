@@ -78,7 +78,7 @@
 
 | 必须 | 说明 |
 |---|---|
-| Windows 10/11 x64 | 其它系统没试过 |
+| Windows 10/11 x64，或 Linux x64（试验中） | Linux 只在 Ubuntu 24.04 上试过；没有隔离运行（WSL2）和本机 OCR，命令要用信任模式；密钥不加密，只靠文件权限 |
 | Node.js ≥ 22.13 | 后端用到内置的 `node:sqlite` |
 | pnpm（`corepack enable`） | 只有构建前端时用 |
 
@@ -94,6 +94,23 @@ node server\index.mjs       # 打开 http://127.0.0.1:8093
 第一次打开会有引导：选推理引擎（`llama-server.exe`）和模型文件夹，或者接一家外部接口。之后都能在「设置」里改。
 
 数据（聊天记录、设置、记忆、密钥）默认放在 `server\data\`，默认受 .gitignore 排除。想放别处，启动前设环境变量 `WORKBENCH_DATA_DIR`。在界面里填的接口密钥和 MCP 登录凭证用 Windows 自带的 DPAPI 加密，换电脑或换 Windows 用户后要重新填；写在 `config.local.json` 或 MCP 服务的环境变量、请求头里的密钥仍是明文。
+
+**放在 Linux 服务器上用**（试验中，不需要桌面）：用普通用户在服务器上装成开机自启的服务，再从自己的电脑走 SSH 隧道访问。
+
+```bash
+# 服务器上，二选一
+node server/service.mjs install                      # 从源码运行，前端要先构建好
+ELECTRON_RUN_AS_NODE=1 /opt/Inkfall/inkfall /opt/Inkfall/resources/server/service.mjs install   # 装了 deb
+
+# 自己的电脑上，窗口别关，然后打开 http://127.0.0.1:8093
+ssh -N -L 8093:127.0.0.1:8093 用户名@服务器地址
+```
+
+- 自己电脑的 8093 已被占用（比如本机也开着 Inkfall）时，写成 `-L 18093:127.0.0.1:8093`，打开 http://127.0.0.1:18093 。这时 MCP 服务的网页登录会跳回错的端口，要登录时请让两边端口一致。
+- `install --port 9000` 换服务器上的端口；`status` 看状态；`uninstall` 去掉服务，聊天记录和设置不动；日志用 `journalctl --user -u inkfall` 看。
+- 打开这个地址**不用密码**。后端只听服务器自己的 127.0.0.1，外面连不进来，但能登录这台服务器的其他用户可以打开它，并以你的身份运行命令。多人共用的服务器不要装。
+- 隧道断了（合上笔记本、断网），正在生成的回答会停下，已经出来的部分留在页面上。重新连上后点「重试」保存，再点「继续生成」。
+- 设置里的文件夹、模型路径都是服务器上的路径，命令也在服务器上运行。
 
 **改前端时**：另开一个终端 `cd web; node dev-local.mjs`，打开 http://localhost:8092 （热更新，请求转给 8093 的后端）。
 

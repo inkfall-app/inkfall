@@ -220,12 +220,16 @@ test('full offline scan isolates a failing check, reports WSL as info and uses t
   writeFileSync(join(f.dir, 'one.gguf'), 'fake gguf');
   const { status, json } = await f.call();
   assert.equal(status, 200);
-  assert.equal(json.length, 6);
+  const windows = process.platform === 'win32';
+  assert.equal(json.length, windows ? 6 : 5);
   assert.equal(json.find(({ id }) => id === 'plugins').level, 'error');
   const wsl = json.find(({ id }) => id === 'wsl');
-  assert.equal(wsl.level, 'info');
-  assert.equal(wsl.fix, undefined);
-  assert.match(wsl.details[0], /Virtualization may be disabled/);
+  assert.equal(Boolean(wsl), windows);
+  if (windows) {
+    assert.equal(wsl.level, 'info');
+    assert.equal(wsl.fix, undefined);
+    assert.match(wsl.details[0], /Virtualization may be disabled/);
+  }
   const engine = json.find(({ id }) => id === 'engine');
   assert.match(engine.summary, /8096 \(desktop.json\)/);
   assert.match(engine.details.join(' '), /External API model list is reachable/);

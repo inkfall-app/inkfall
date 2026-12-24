@@ -1,4 +1,5 @@
 import { createReadStream } from 'node:fs';
+import { forgetReceipts } from '../tools/stopped-receipts.mjs';
 import { SessionInputError, sessionTag } from './store.mjs';
 import { engineWallpaperMedia, listEngineWallpapers } from './wallpaper-engine.mjs';
 import {
@@ -223,6 +224,7 @@ async function route(req, res, pathname, store, query, options) {
     }
     if (method === 'DELETE') {
       store.deleteSession(id, conditions);
+      forgetReceipts(id);
       return send(res, 204);
     }
     return methodNotAllowed(res, ['GET', 'PUT', 'PATCH', 'DELETE']);

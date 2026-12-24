@@ -7,7 +7,7 @@
 //   .exe      → 直接起
 //   .cmd/.bat → 经 cmd.exe /d /s /c，每个参数按 cmd 的规则转义（确认页上标警告）
 
-import { existsSync } from 'node:fs';
+import { accessSync, constants, existsSync, statSync } from 'node:fs';
 import { delimiter, dirname, extname, isAbsolute, join } from 'node:path';
 
 // 子进程只拿到这些系统变量 + 服务自己配的；不把工作台的整个环境（可能有中转站密钥）传过去
@@ -53,9 +53,20 @@ function envValue(env, name, platform) {
   return key === undefined ? undefined : env[key];
 }
 
+/** Linux / macOS：PATH 里同名但没有执行权限的文件要跳过。 */
+function runnable(path) {
+  if (process.platform === 'win32') return existsSync(path);
+  try {
+    accessSync(path, constants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /** 在 PATH 里找命令；Windows 上按 PATHEXT 补扩展名。找不到返回 null。 */
-export function findOnPath(command, env, platform = process.platform, exists = existsSync) {
-  const hasDir = command.includes('/') || command.includes('\\');
+export function findOnPath(command, env, platform = process.platform, exists = runnable) {
+  const hasDir = command.includes('/') || (platform === 'win32' && command.includes('\\'));
   const exts = platform === 'win32'
     ? (envValue(env, 'PATHEXT', platform) ?? '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean)
     : [''];
@@ -133,14 +144,16 @@ export function resolveLaunch(command, args = [], options = {}) {
     return { file: execPath, args: [...args], windowsVerbatimArguments: false, display, warnings };
   }
   if ((base === 'npx' || base === 'npm') && !name.includes('/') && !name.includes('\\')) {
-    const cli = join(dirname(execPath), 'node_modules', 'npm', 'bin', `${base}-cli.js`);
-    if (exists(cli)) {
+    // Windows 安装包和 node.exe 放在一起；Linux / macOS 在 ../lib 下面
+    const cli = [join(dirname(execPath), 'node_modules'), ...(platform === 'win32' ? [] : [join(dirname(execPath), '..', 'lib', 'node_modules')])]
+      .map((dir) => join(dir, 'npm', 'bin', `${base}-cli.js`)).find((path) => exists(path));
+    if (cli) {
       return { file: execPath, args: [cli, ...args], windowsVerbatimArguments: false, display, warnings };
     }
     // 找不到 npm 自带的脚本（node 不是官方安装包装的）：退回 PATH 里的那个
   }
 
-  const found = findOnPath(name, env, platform, exists);
+  const found = findOnPath(name, env, platform, options.exists);
   if (!found) throw new LaunchError(`找不到命令「${name}」（不在 PATH 里，也不是存在的文件）`);
   const ext = extname(found).toLowerCase();
   if (platform === 'win32' && (ext === '.cmd' || ext === '.bat')) {

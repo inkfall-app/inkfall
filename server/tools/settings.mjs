@@ -126,7 +126,7 @@ export async function validateToolSettingsPatch(patch, env = process.env, { crea
     }
     if (input.includes('\0')) throw new ToolSettingsError('路径里有非法字符');
     if (!isAbsolute(input)) {
-      throw new ToolSettingsError('要写完整路径，例如 D:\\Projects\\demo');
+      throw new ToolSettingsError(`要写完整路径，例如 ${process.platform === 'win32' ? 'D:\\Projects\\demo' : '/home/me/projects/demo'}`);
     }
     const full = resolve(input);
     if (parse(full).root === full) {

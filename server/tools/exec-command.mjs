@@ -9,8 +9,9 @@ import { EXPORT_BYTES, EXPORT_FILES, IMPORT_LIMITS, OUTPUT_BYTES, WslBackendErro
 import { cleanWorkbenchLabel } from './untrusted.mjs';
 import { fileGrantScope } from './exec-grants.mjs';
 import { DEFAULT_COMMAND_MS, DEFAULT_EXEC_LIMITS } from './exec-limits.mjs';
-import { nativeEnv, nativeLaunch, resolveNativeProgram, runNative } from './exec-native.mjs';
+import { HOST_SHELL, HOST_SYSTEM, nativeEnv, nativeLaunch, resolveNativeProgram, runNative } from './exec-native.mjs';
 import { classifyNativeCommand } from './exec-danger.mjs';
+import { inspectCommand } from './script-check.mjs';
 
 const PROGRAM = /^[A-Za-z0-9._+-]{1,64}$/;
 const BLOCKED = new Set(('sudo su doas pkexec systemd-run systemctl mount umount nsenter unshare chroot ' +
@@ -39,9 +40,12 @@ const IMPORT_REASONS = new Set([
   '路径含绝对路径、..、设备名、数据流名或不安全的路径片段', '拒绝链接、重解析路径或无法确认身份的文件'
 ]);
 
+const LINGERING = '命令留下的后台进程没能确认结束，可能还在运行。';
+
 export function commandHistoryStatus(content) {
   if (content.length > 128 * 4200) return undefined;
-  const [status, summary, ...changes] = content.split('\n');
+  const lingering = content.endsWith(`\n${LINGERING}`);
+  const [status, summary, ...changes] = (lingering ? content.slice(0, -LINGERING.length - 1) : content).split('\n');
   if (!/^(?:已退出（退出码 \d{1,10}）|被信号终止（信号 \d{1,2}）|运行超时|已取消|内存超限|启动失败)，\d{1,7} ms$/u.test(status)) {
     return undefined;
   }
@@ -58,6 +62,7 @@ export function commandHistoryStatus(content) {
   });
   const omitted = changes.at(-1);
   if (/^其余 \d{1,5} 项未在回执展开$/u.test(omitted)) lines.push(omitted);
+  if (lingering) lines.push(LINGERING);
   return [status, summary, ...lines].join('\n');
 }
 
@@ -152,7 +157,7 @@ export async function importWorkspace(workspace, protectedPaths, excludes, check
     for await (const entry of directory) {
       check();
       if (++visited > entryLimit) throw tooLarge(`扫描条目超过 ${entryLimit} 个，请缩小工作区`);
-      const key = fold(entry.name);
+      const key = process.platform === 'linux' ? entry.name : fold(entry.name);
       entries.set(key, entries.has(key) ? null : entry);
     }
     for (const entry of entries.values()) {
@@ -351,7 +356,7 @@ async function scanWorkspace(ctx, binding, guard) {
   }
 }
 
-/** 信任模式（设计 15 乙）：在 Windows 本机、真实工作区里运行，前后扫描工作区记进撤销日志。 */
+/** 信任模式（设计 15 乙）：在本机、真实工作区里运行，前后扫描工作区记进撤销日志。 */
 async function runNativeCommand(input, ctx, binding, turnSignal, guard, approve) {
   const { execFiles } = ctx;
   const { limits } = binding;
@@ -369,9 +374,15 @@ async function runNativeCommand(input, ctx, binding, turnSignal, guard, approve)
   if (!file) throw new ToolError(`找不到程序「${cleanWorkbenchLabel(command.program, 200)}」（不在 PATH 里，也不是存在的文件）`);
   const danger = classifyNativeCommand(file, command.args, binding.workspace);
   if (danger.block) throw new ToolError(`信任模式拒绝这条命令：${danger.block}`);
+  // 读过外部资料的对话，放行前看一眼脚本；没读过的不查，也不多问。
+  if (ctx.execReading?.outside?.length || ctx.execReading?.archived?.length) {
+    const reasons = await inspectCommand(file, command.args, cwdFull);
+    if (reasons.length) danger.ask = [...(danger.ask ?? []), ...reasons];
+    guard();
+  }
   const launch = nativeLaunch(file, command.args, env);
   const approval = await approve({
-    server: 'Windows', tool: 'run_command', allowAlways: false, toolCallId: ctx.toolCallId, session: binding.session,
+    server: HOST_SYSTEM, tool: 'run_command', allowAlways: false, toolCallId: ctx.toolCallId, session: binding.session,
     command: { program: file, args: command.args, cwd: cwdFull, timeoutMs, backend: 'native', network: 'online',
       ...(launch.viaCmd ? { viaCmd: true } : {}), ...(danger.ask ? { danger: danger.ask } : {}) }
   }, turnSignal, danger.ask ? null : { kind: 'program', values: [file], packages: false, native: true }, !danger.ask);
@@ -388,16 +399,15 @@ async function runNativeCommand(input, ctx, binding, turnSignal, guard, approve)
   } finally {
     binding.commandMs += raw?.elapsedMs ?? timeoutMs;
   }
-  if (raw.status === 'exited' && raw.exitCode === null) Object.assign(raw, { status: 'signalled', signal: 9 });
-  if (raw.status === 'cancelled') {
-    return { content: STATUS.cancelled, isError: true, commandLog: { status: raw.status, elapsedMs: raw.elapsedMs, changes: 0 } };
-  }
+  if (raw.status === 'exited' && raw.exitCode === null) Object.assign(raw, { status: 'signalled', signal: raw.signal ?? 9 });
+  // 中途停止也照常登记：命令停下前改过的真实文件要能撤销。
   const notes = [];
+  if (raw.lingering) notes.push(LINGERING);
   let reports = [];
   if (before.snapshot) {
     const after = await scanWorkspace(ctx, binding, () => {});
     if (after.snapshot) {
-      reports = await execFiles.recordNativeChanges(binding, before.snapshot, after.snapshot, () => {});
+      reports = await execFiles.recordNativeChanges(binding, before.snapshot, after.snapshot, () => {}, raw.stoppedAt);
       const skipped = new Map([...before.snapshot.skippedDirs, ...after.snapshot.skippedDirs].map((dir) => [dir.path, dir]));
       if (skipped.size) {
         notes.push(`这些目录太大，没拍快照，里面的改动撤销不了：${[...skipped.values()]
@@ -409,6 +419,7 @@ async function runNativeCommand(input, ctx, binding, turnSignal, guard, approve)
   }
   const described = describeResult(raw, reports, [], 0, 0);
   described.notes.push(...notes);
+  if (raw.lingering) described.execStatus += `\n${LINGERING}`;
   return {
     ...described, isError: raw.status !== 'exited' || raw.exitCode !== 0,
     commandLog: { status: raw.status, elapsedMs: raw.elapsedMs, changes: reports.length }
@@ -630,9 +641,9 @@ async function importChanges(ctx, binding, copy, changes, newDirectories, skippe
 
 const nativeCommandTool = (limits) => ({
   name: 'run_command', group: 'files', core: true, capability: 'execute', readOnly: false,
-  description: '在这台 Windows 电脑上、真实工作区里运行程序（信任模式），能联网，每次需用户批准。' +
+  description: `在这台 ${HOST_SYSTEM} 电脑上、真实工作区里运行程序（信任模式），能联网，每次需用户批准。` +
     'program 是 PATH 里的程序名（如 python、node、git、npm）、绝对路径或相对 cwd 的路径；args 逐个传入，不经 shell。' +
-    '要用 PowerShell 就写 program: "powershell"，args: ["-NoProfile", "-NonInteractive", "-Command", "…"]。' +
+    `要用 ${HOST_SHELL.name} 就写 ${HOST_SHELL.example}。` +
     '运行前后会扫描工作区，改动的文件可在「撤销本轮」里恢复；工作区以外的改动撤不了。危险命令会被拒绝或要求逐次确认。',
   parameters: { type: 'object', required: ['program'], properties: {
     program: { type: 'string' }, args: { type: 'array', items: { type: 'string' } },

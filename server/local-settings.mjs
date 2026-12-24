@@ -1,4 +1,4 @@
-import { statSync } from 'node:fs';
+import { accessSync, constants, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { extname, isAbsolute, join, parse } from 'node:path';
 import { countGgufFiles } from './models.mjs';
@@ -30,7 +30,14 @@ function fileInfo(path) {
 }
 
 function engineReady(path) {
-  return fileInfo(path)?.isFile() === true && extname(path).toLowerCase() === '.exe';
+  if (fileInfo(path)?.isFile() !== true) return false;
+  if (process.platform === 'win32') return extname(path).toLowerCase() === '.exe';
+  try {
+    accessSync(path, constants.X_OK);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function applySettings(config, { llamaExe, modelsDir }) {
@@ -66,7 +73,7 @@ async function saveLocalSettings(config, store, body) {
   const llamaExe = typeof body?.llamaExe === 'string' ? body.llamaExe.trim() : '';
   const modelsDir = typeof body?.modelsDir === 'string' ? body.modelsDir.trim() : '';
   const badRequest = (error) => ({ status: 400, json: { error } });
-  if (!engineReady(llamaExe)) return badRequest('请填写存在的 .exe 文件的完整路径');
+  if (!engineReady(llamaExe)) return badRequest(process.platform === 'win32' ? '请填写存在的 .exe 文件的完整路径' : '请填写存在、并且有执行权限的 llama-server 文件的完整路径');
   if (fileInfo(modelsDir)?.isDirectory() !== true) return badRequest('请选择存在的模型目录');
 
   let modelCount;

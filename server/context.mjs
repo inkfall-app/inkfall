@@ -2,6 +2,7 @@ import { lstat, open, readdir, stat } from 'node:fs/promises';
 import { basename, join } from 'node:path';
 import { DEFAULT_COMMAND_MS, DEFAULT_EXEC_LIMITS } from './tools/exec-limits.mjs';
 import { fold, NEW_DIRECTORY_COUNT, NEW_DIRECTORY_DEPTH } from './tools/exec-paths.mjs';
+import { HOST_SHELL, HOST_SYSTEM } from './tools/exec-native.mjs';
 import { resolveInWorkspace } from './tools/files.mjs';
 import { cleanWorkbenchLabel, OUTSIDE_MESSAGE_SOURCES, UNTRUSTED_SYSTEM_INCLUDED } from './tools/untrusted.mjs';
 
@@ -128,8 +129,8 @@ function coreSections({ workspace, reads, write, command, search, fetch, mcp, pa
       : '- 改文件：可用。每次都要用户单独审批，不能按会话自动放行。'] : []),
     ...(command && route === 'direct' ? ['- 命令审批：每条命令都要用户单独确认，不能按会话自动放行。'] : []),
     ...(command && trusted ? [
-      '- 跑命令：可用（信任模式）。直接在这台 Windows 电脑上、真实工作区里运行，能联网，可以用 pip、npm 装依赖。' +
-      '有 PowerShell（program: "powershell"，args: ["-NoProfile", "-NonInteractive", "-Command", "…"]），以及用户装好的 python、node、git 等。' +
+      '- 跑命令：可用（信任模式）。直接在这台 ' + HOST_SYSTEM + ' 电脑上、真实工作区里运行，能联网，可以用 pip、npm 装依赖。' +
+      `有 ${HOST_SHELL.name}（${HOST_SHELL.example}），以及用户装好的 python、node、git 等。` +
       '改动直接写进真实文件；运行前后会扫描工作区，工作区里的改动可以「撤销本轮」，工作区以外的改动和装到系统里的东西撤不了。' +
       '危险命令会被拒绝或要求用户逐次确认。'
     ] : []),

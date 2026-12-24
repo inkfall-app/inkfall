@@ -7,6 +7,8 @@ import {
   fetchDraftModels,
   fetchProviders,
   fetchTopUp,
+  firstChatModel,
+  isLocalService,
   PROVIDER_PRESETS,
   removeProvider,
   updateProvider,
@@ -107,6 +109,10 @@ export const RemoteSetting = () => {
     setModels([])
     setModelsNote('')
     setError('')
+    // 本机服务没有密钥可填，选中就直接拉模型列表
+    if (preset && isLocalService(preset.baseUrl)) {
+      loadModels({ baseUrl: preset.baseUrl })
+    }
   }
 
   const startEdit = (provider: RemoteProvider) => {
@@ -131,14 +137,10 @@ export const RemoteSetting = () => {
     : undefined
   const lockedField = (field: string) => Boolean(editingSaved?.active && data.locked.includes(field))
 
-  const loadModels = () =>
+  function loadModels(target: { baseUrl: string; apiKey?: string; id?: string }) {
     void run(async () => {
       setModelsNote(t('remoteModelsLoading'))
-      const result = await fetchDraftModels({
-        baseUrl: draft.baseUrl,
-        apiKey: draft.apiKey.trim() || undefined,
-        id: editingSaved?.id,
-      })
+      const result = await fetchDraftModels(target)
       if (!result.ok) {
         setModels([])
         setModelsNote(result.error)
@@ -148,9 +150,13 @@ export const RemoteSetting = () => {
       setModels(list)
       setModelsNote(list.length ? t('remoteModelsFound', { count: list.length }) : t('remoteTestEmpty'))
       if (list.length) {
-        setDraft((current) => (current.model ? current : { ...current, model: list[0] }))
+        setDraft((current) => (current.model ? current : { ...current, model: firstChatModel(list) }))
       }
     })
+  }
+
+  const loadDraftModels = () =>
+    loadModels({ baseUrl: draft.baseUrl, apiKey: draft.apiKey.trim() || undefined, id: editingSaved?.id })
 
   const save = () =>
     void run(async () => {
@@ -221,12 +227,12 @@ export const RemoteSetting = () => {
           readOnly={lockedField('apiKey')}
           disabled={busy}
           value={draft.apiKey}
-          placeholder={editingSaved?.keySet ? t('remoteKeyKeep') : t('remoteKeyPlaceholder')}
+          placeholder={editingSaved?.keySet ? t('remoteKeyKeep') : t(isLocalService(draft.baseUrl) ? 'remoteKeyLocal' : 'remoteKeyPlaceholder')}
           onChange={(event) => setDraft({ ...draft, apiKey: event.target.value })}
           onBlur={() => {
             // 粘完密钥自动拉一次模型列表
             if (draft.apiKey.trim() && draft.baseUrl.trim() && models.length === 0) {
-              loadModels()
+              loadDraftModels()
             }
           }}
         />
@@ -260,7 +266,7 @@ export const RemoteSetting = () => {
         <datalist id={`${formId}-models`}>
           {models.map((id) => <option key={id} value={id} />)}
         </datalist>
-        <button type="button" className={styles.link} disabled={busy || !draft.baseUrl.trim()} onClick={loadModels}>
+        <button type="button" className={styles.link} disabled={busy || !draft.baseUrl.trim()} onClick={loadDraftModels}>
           {t('remoteModelsFetch')}
         </button>
       </div>
@@ -316,7 +322,7 @@ export const RemoteSetting = () => {
                     {provider.active ? <span className={styles.tag} data-tone="on">{t('remoteProviderActive')}</span> : null}
                   </span>
                   <span className={clsx(styles.sub, styles.mono)}>
-                    {!provider.keySet
+                    {!provider.keySet && !provider.keyOptional
                       ? t('remoteProviderNoKey')
                       : !provider.model
                         ? t('remoteProviderNoModel')

@@ -35,6 +35,9 @@ export function fileGrantScope(paths, directories = []) {
 export const RELEASE_MIN_MINUTES = 5;
 export const RELEASE_MAX_MINUTES = 1440;
 
+/** 对话读过外部资料后仍按授权放行。和其他授权一起列出、撤销、失效。 */
+export const OUTSIDE_SCOPE = Object.freeze({ kind: 'outside', values: Object.freeze(['*']) });
+
 export class ExecGrants {
   #sessions = new Map();
   /**
@@ -91,6 +94,10 @@ export class ExecGrants {
       grant.kind === kind && (kind !== 'program' || (grant.packages === packages && (grant.native ?? false) === native)));
     return values.every((value) => grants.some((grant) => grant.value === value ||
       (kind === 'directory' && (grant.value === '' || value.startsWith(`${grant.value}/`)))));
+  }
+
+  outsideTrusted(binding) {
+    return this.matches(binding, OUTSIDE_SCOPE);
   }
 
   add(binding, { kind, values, packages = false, native = false }) {

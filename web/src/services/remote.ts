@@ -48,6 +48,8 @@ export type RemoteProvider = {
   /** 用户在设置里填的充值页；空串＝没填，报余额不足时走内置表或自动识别 */
   topUpUrl: string
   keySet: boolean
+  /** 本机服务（Ollama、LM Studio 等）不用填密钥 */
+  keyOptional: boolean
   active: boolean
   configured: boolean
 }
@@ -81,6 +83,18 @@ export const removeProvider = (id: string) =>
 /** 用草稿地址和密钥拉模型列表；编辑已有的一家且没填新密钥时传 id，用它已存的密钥 */
 export const fetchDraftModels = (draft: { baseUrl: string; apiKey?: string; id?: string }) =>
   post<ConnectionResult>('providers/models', draft)
+
+/** 本机地址：不用密钥，选中就能直接拉模型列表 */
+export const isLocalService = (baseUrl: string) => {
+  try {
+    return ['127.0.0.1', 'localhost'].includes(new URL(baseUrl.trim()).hostname)
+  } catch {
+    return false
+  }
+}
+
+/** 默认选哪个模型：跳过只能算向量的（Ollama 会把它们一起列出来） */
+export const firstChatModel = (models: string[]) => models.find((id) => !/embed/i.test(id)) ?? models[0] ?? ''
 
 /** 预设：选了自动填地址。只放 OpenAI 兼容接口。 */
 export const PROVIDER_PRESETS = [

@@ -258,6 +258,10 @@ export const ToolsSetting = () => {
     </label>
   )
   const trusted = execTrustedActive(info.settings)
+  // Linux / macOS 没有 WSL2 隔离：命令只能直接在这台电脑上跑，或者不跑
+  const isolation = backend?.supported !== false
+  const hostOnly = (item: SwitchItem): SwitchItem => (!isolation && item.key === 'execCommand'
+    ? { ...item, label: 'toolsExecCommandHost', hint: 'toolsExecCommandHostHint' } : item)
   const workspaceLocked = locked('workspace')
 
   return (
@@ -271,7 +275,7 @@ export const ToolsSetting = () => {
 
       <h3 className={page.groupTitle}>{t('toolsGroupAbilities')}</h3>
       <div className={page.group}>
-        {abilitySwitches.map(switchRow)}
+        {abilitySwitches.map(hostOnly).map(switchRow)}
         {info.settings.web ? <DocHosts saved={info.settings.webDocHosts} disabled={busy} onSave={(webDocHosts) => void apply({ webDocHosts })} /> : null}
       </div>
 
@@ -345,7 +349,7 @@ export const ToolsSetting = () => {
                 aria-label={t('toolsWorkspace')}
                 className={clsx(page.input, page.mono)}
                 value={draft}
-                placeholder={t('toolsWorkspacePlaceholder')}
+                placeholder={t('toolsWorkspacePlaceholder', { path: /Windows/.test(navigator.userAgent) ? 'D:\\Projects\\demo' : '/home/me/projects/demo' })}
                 disabled={busy}
                 spellCheck={false}
                 autoComplete="off"
@@ -368,7 +372,7 @@ export const ToolsSetting = () => {
                 <span className={page.main}>
                   <span className={page.title}>{t('toolsExecWhere')}</span>
                   <span className={page.sub} title={t(locked('execTrustedWorkspace') ? 'toolsLocked' : 'toolsExecTrustedHint')}>
-                    {t(locked('execTrustedWorkspace') ? 'toolsLocked' : trusted ? 'toolsExecTrustedHint' : 'toolsExecCommandHint')}
+                    {t(locked('execTrustedWorkspace') ? 'toolsLocked' : trusted ? 'toolsExecTrustedHint' : isolation ? 'toolsExecCommandHint' : 'toolsExecCommandHostHint')}
                   </span>
                 </span>
                 <div role="radiogroup" aria-label={t('toolsExecWhere')} className={page.segmented}>
@@ -385,7 +389,7 @@ export const ToolsSetting = () => {
                       }
                     }}
                   >
-                    {t('toolsExecIsolated')}
+                    {t(isolation ? 'toolsExecIsolated' : 'toolsExecHostOff')}
                   </button>
                   <button
                     type="button"
@@ -422,7 +426,7 @@ export const ToolsSetting = () => {
                 </div>
               </div>
             ) : null}
-            {backend && !trusted ? (
+            {backend && isolation && !trusted ? (
               <div className={page.row}>
                 <span
                   className={page.dot}
@@ -488,7 +492,7 @@ export const ToolsSetting = () => {
       ) : null}
 
       <h3 className={page.groupTitle}>{t('toolsGroupScope')}</h3>
-      <div className={page.group}>{scopeSwitches.map(switchRow)}</div>
+      <div className={page.group}>{scopeSwitches.filter(({ key }) => isolation || key !== 'execAutoOffline').map(switchRow)}</div>
       {error ? <p className={page.error} role="alert">{error}</p> : null}
 
       <details className={clsx(page.fold, page.foldOuter)}>

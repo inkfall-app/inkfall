@@ -47,6 +47,8 @@ corepack pnpm@10.18.0 dist
 
 产物位于 desktop/release。NSIS 安装包按用户安装，可选择安装目录，并创建桌面和开始菜单快捷方式。备用后端资源排除 server/data、server/logs、server/tests 和 server/config.local.json，网页资源来自 web/dist。
 
+Linux 的 deb 和 tar.gz 在 Linux 上打：`corepack pnpm@10.18.0 run dist:linux`。Ubuntu 24.04 限制了普通程序建用户命名空间，Electron 的沙箱要靠 AppArmor 配置才能启动，deb 安装时会自动放好；tar.gz 解压运行需要自己处理，所以优先用 deb。
+
 应用标识（`appId`）在 0.4.0 之后改成了 `io.github.inkfall-app.inkfall`，安装程序认不出 0.4.0：先在 Windows「设置 → 应用」里卸载 0.4.0 再装新版，聊天记录和设置在用户数据目录，不会被卸载删掉。`package.json` 的 `name` 决定这个数据目录的名字（`%APPDATA%\model-workbench-desktop`），不要改，改了旧数据就找不到了。
 
 安装包未签名，Windows SmartScreen 可能显示「已保护你的电脑」。确认文件来自自己的构建后，可选择「更多信息」→「仍要运行」。

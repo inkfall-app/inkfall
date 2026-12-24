@@ -14,6 +14,7 @@ import {
   recentRewrites
 } from '../pipeline.mjs';
 import { createThinkTagSplitter } from '../hooks/think-tags.mjs';
+import { forgetReceipts, rememberReceipts } from '../tools/stopped-receipts.mjs';
 
 const profiles = loadProfiles(
   fileURLToPath(new URL('../profiles/', import.meta.url))
@@ -1004,6 +1005,15 @@ test('本地模型路由：有工具走 localTools（拿到改写后的请求）
   assert.equal(seen[1].meta.locale, 'en-US');
   await post(port, { ...request, x_workbench: { session: 'session-1', locale: 'fr' } });
   assert.equal(seen[2].meta.locale, 'zh-CN');
+  // 上一轮被停止时没送到页面的工具回执，在进工具循环前补回；别的会话拿不到
+  rememberReceipts('session-1', [{ type: 'tool_result', tool_use_id: 'lost', content: '其实做完了', is_error: false }]);
+  const stopped = [{ role: 'user', content: '问' },
+    { role: 'assistant', content: [{ type: 'tool_use', id: 'lost', name: 'list_dir', input: {} }] }, { role: 'user', content: '接着做' }];
+  await post(port, { ...request, messages: stopped });
+  assert.match(JSON.stringify(seen.at(-1).body.messages), /其实做完了/);
+  await post(port, { ...request, messages: stopped, x_workbench: { session: 'session-2' } });
+  assert.doesNotMatch(JSON.stringify(seen.at(-1).body.messages), /其实做完了/);
+  forgetReceipts('session-1');
 
   withTools = false;
   const second = await post(port, request);

@@ -26,7 +26,7 @@ const textOf = (result) => result.content.map((item) => item.text).join('');
 
 // ---------- 启动命令 ----------
 
-test('启动命令：npx / node 用当前 node，.cmd 经 cmd.exe 且逐个转义，找不到就报错', () => {
+test('启动命令：npx / node 用当前 node，.cmd 经 cmd.exe 且逐个转义，找不到就报错', { skip: process.platform !== 'win32' }, () => {
   const execPath = 'C:\\node\\node.exe';
   const files = new Set([
     'C:\\node\\node_modules\\npm\\bin\\npx-cli.js',

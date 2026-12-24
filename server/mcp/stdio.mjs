@@ -6,6 +6,7 @@
 
 import { execFile, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { killProcessTree } from '../process-tree.mjs';
 import {
   ERROR, McpLocalError, PendingRequests, RpcError, classify, isObject
 } from './jsonrpc.mjs';
@@ -46,7 +47,8 @@ export class StdioConnection extends EventEmitter {
       try {
         child = this.spawnImpl(file, args, {
           env, cwd, windowsHide: true, windowsVerbatimArguments, shell: false,
-          stdio: ['pipe', 'pipe', 'pipe']
+          // Linux / macOS：自成一个进程组，npx 这层先退出后还能找到它起的服务
+          detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe']
         });
       } catch (error) {
         reject(new McpLocalError(`启动失败：${error.message}`, 'transport'));
@@ -57,6 +59,8 @@ export class StdioConnection extends EventEmitter {
       this.exitPromise = new Promise((done) => {
         child.once('exit', (code, signal) => {
           this.exited = { code, signal };
+          // 包装的那层自己退了：连接已经断开，它起的服务没人用了
+          if (process.platform !== 'win32' && child.pid) killProcessTree(child.pid, { group: true, exited: true });
           this.flushStderr();
           const tail = this.stderrTail.slice(-5).join('\n');
           const why = code !== null ? `退出代码 ${code}` : `信号 ${signal}`;
@@ -228,6 +232,8 @@ export class StdioConnection extends EventEmitter {
       // 连子进程一起杀（npx 会再起一层 node）
       execFile('taskkill', ['/PID', String(this.child.pid), '/T', '/F'], { windowsHide: true }, () => {});
     } else {
+      // npx、uvx 会再起一层进程，要一起结束
+      if (this.child.pid) killProcessTree(this.child.pid, { group: true });
       this.child.kill('SIGKILL');
     }
   }
@@ -245,7 +251,11 @@ export class StdioConnection extends EventEmitter {
     const result = await Promise.race([this.exitPromise, timer(this.closeGraceMs).then(() => null)]);
     if (result) return;
     if (process.platform !== 'win32') {
-      this.child.kill('SIGTERM');
+      try {
+        process.kill(-this.child.pid, 'SIGTERM');
+      } catch {
+        this.child.kill('SIGTERM');
+      }
       if (await Promise.race([this.exitPromise, timer(this.closeGraceMs).then(() => null)])) return;
     }
     this.kill();

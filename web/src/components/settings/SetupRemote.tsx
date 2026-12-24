@@ -1,9 +1,11 @@
 import clsx from 'clsx'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { useTranslate } from '../../i18n/index.js'
 import {
   fetchDraftModels,
   fetchRemoteSettings,
+  firstChatModel,
+  isLocalService,
   PROVIDER_PRESETS,
   testRemoteDraft,
   updateRemoteSettings,
@@ -47,6 +49,9 @@ export const SetupRemote = ({
   const [error, setError] = useState('')
   const [errorDetail, setErrorDetail] = useState('')
   const [models, setModels] = useState<string[]>([])
+  const [modelsNote, setModelsNote] = useState('')
+  // 换了服务商，上一家还没回来的模型列表就作废
+  const modelsRequest = useRef(0)
 
   useEffect(() => {
     let active = true
@@ -91,6 +96,21 @@ export const SetupRemote = ({
       }
     } finally {
       setBusy(false)
+    }
+  }
+  const loadModels = async (target: { baseUrl: string; apiKey?: string }, local: boolean) => {
+    const request = ++modelsRequest.current
+    if (local) { setModelsNote(t('remoteModelsLoading')) }
+    const result = await fetchDraftModels(target).catch(() => null)
+    if (request !== modelsRequest.current) { return }
+    if (result?.ok) {
+      setModels(result.models)
+      setModel((current) => current || firstChatModel(result.models))
+    }
+    if (local) {
+      setModelsNote(!result?.ok
+        ? t('setupLocalServiceDown')
+        : result.models.length ? t('remoteModelsFound', { count: result.models.length }) : t('remoteTestEmpty'))
     }
   }
   const back = (
@@ -169,7 +189,12 @@ export const SetupRemote = ({
                   }
                   setApiKey('')
                   setModels([])
+                  setModelsNote('')
+                  modelsRequest.current += 1
                   clearFeedback()
+                  // 模型名是上一家的，换了地址就不能留着
+                  if (preset.baseUrl && preset.baseUrl !== baseUrl && !modelLocked) { setModel('') }
+                  if (isLocalService(preset.baseUrl)) { void loadModels({ baseUrl: preset.baseUrl }, true) }
                 }}
               >
                 {preset.id === 'custom' ? t('remotePresetCustom') : preset.name}
@@ -182,19 +207,12 @@ export const SetupRemote = ({
             <input
               id={`${id}-key`} className={page.input} type="password" value={apiKey} disabled={busy}
               readOnly={keyLocked} autoComplete="new-password" spellCheck={false}
-              placeholder={t('remoteKeyPlaceholder')}
+              placeholder={t(isLocalService(baseUrl) ? 'remoteKeyLocal' : 'remoteKeyPlaceholder')}
               onChange={(event) => { setApiKey(event.target.value); clearFeedback() }}
               onBlur={() => {
                 // 粘完密钥自动拉一次模型列表
                 if (apiKey.trim() && baseUrl.trim() && models.length === 0) {
-                  void fetchDraftModels({ baseUrl, apiKey }).then((result) => {
-                    if (result.ok) {
-                      setModels(result.models)
-                      if (!model && result.models.length) {
-                        setModel(result.models[0])
-                      }
-                    }
-                  }, () => {})
+                  void loadModels({ baseUrl, apiKey }, false)
                 }
               }}
             />
@@ -205,7 +223,7 @@ export const SetupRemote = ({
               id={`${id}-url`} className={clsx(page.input, page.mono)} type="url" value={baseUrl} disabled={busy}
               readOnly={urlLocked} placeholder="https://api.example.com/v1"
               autoComplete="off" spellCheck={false}
-              onChange={(event) => { setBaseUrl(event.target.value); setProvider('custom'); clearFeedback() }}
+              onChange={(event) => { setBaseUrl(event.target.value); setProvider('custom'); setModelsNote(''); modelsRequest.current += 1; clearFeedback() }}
             />
           </div>
           <div className={page.field}>
@@ -221,6 +239,7 @@ export const SetupRemote = ({
               {models.map((item) => <option key={item} value={item} />)}
             </datalist>
           </div>
+          {modelsNote ? <p className={clsx(page.subWrap, page.fieldNote)} role="status">{modelsNote}</p> : null}
           <p className={clsx(page.subWrap, page.footNote)}>{t('setupOptionalKey')}</p>
           {error && testState !== 'failed' && <p className={page.error} role="alert">{error}</p>}
         </div>

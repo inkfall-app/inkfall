@@ -26,7 +26,9 @@ const TITLE_BAR = {
   light: { color: '#00000000', symbolColor: '#2a2a30', height: TITLE_BAR_HEIGHT }
 };
 const repositoryRoot = path.resolve(desktopDir, '..');
-const appIconPath = path.join(desktopDir, 'build', 'icon.ico');
+const WINDOWS = process.platform === 'win32';
+// Linux 的窗口图标只认 png
+const appIconPath = path.join(desktopDir, 'build', WINDOWS ? 'icon.ico' : 'icon.png');
 
 let mainWindow = null;
 let backend = null;
@@ -555,9 +557,12 @@ async function stopOwnedBackend() {
     writeLog('desktop', `结束后端失败：${error.message}`);
   }
 
-  await waitForBackendExit(3000);
+  // Windows 上 kill() 立刻结束；别的系统上后端收到信号后还要收尾
+  await waitForBackendExit(WINDOWS ? 3000 : 8000);
 
-  if (!backendExited) {
+  if (!backendExited && !WINDOWS) {
+    backend.kill('SIGKILL');
+  } else if (!backendExited) {
     await new Promise((resolve) => {
       execFile(
         'taskkill',
