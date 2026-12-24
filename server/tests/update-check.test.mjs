@@ -101,3 +101,11 @@ test('检查途中关掉开关：结果回来不会把开关改回去；同时�
   assert.equal(f.checker.state().enabled, false);
   assert.equal(f.checker.state().available, false);
 });
+
+test('测试版：同号的正式版算新，更旧的正式版不算', () => {
+  assert.equal(newer('0.4.3', '0.4.3-beta.1'), true);
+  assert.equal(newer('0.4.4', '0.4.3-beta.1'), true);
+  assert.equal(newer('0.4.2', '0.4.3-beta.1'), false);
+  assert.equal(newer('0.4.3', '0.4.3'), false);
+  assert.equal(newer('0.4.3-beta.2', '0.4.2'), false);
+});

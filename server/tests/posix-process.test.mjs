@@ -1,6 +1,6 @@
-// Linux 上容易出错的几处：组长先退出后的清理、PATH 里没有执行权限的同名程序、只差大小写的模型。
+// Linux 和 macOS 上容易出错的几处：组长先退出后的清理、PATH 里没有执行权限的同名程序、只差大小写的模型。
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { once } from 'node:events';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -13,6 +13,7 @@ import { listModels } from '../models.mjs';
 import { killProcessTree } from '../process-tree.mjs';
 
 const linux = { skip: process.platform !== 'linux' };
+const posix = { skip: process.platform === 'win32' };
 
 function folder(t) {
   const root = mkdtempSync(join(tmpdir(), 'inkfall-posix-'));
@@ -21,6 +22,7 @@ function folder(t) {
 }
 
 const alive = (pid) => {
+  if (process.platform !== 'linux') return /^[^Z\s]/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout.trim());
   try {
     // 僵尸进程不算活着
     return !/^State:\s+Z/m.test(readFileSync(`/proc/${pid}/status`, 'utf8'));
@@ -34,7 +36,7 @@ async function gone(pid) {
   return !alive(pid);
 }
 
-test('MCP：包装那层先退出，它起的服务在关闭时也一起结束', linux, async (t) => {
+test('MCP：包装那层先退出，它起的服务在关闭时也一起结束', posix, async (t) => {
   const root = folder(t);
   const file = join(root, 'pid');
   const connection = new StdioConnection({
@@ -49,7 +51,7 @@ test('MCP：包装那层先退出，它起的服务在关闭时也一起结束',
   assert.ok(await gone(pid), 'sleep 还活着');
 });
 
-test('进程组：组长已退出、编号又被别的程序用上时，不向那个组发信号', linux, async (t) => {
+test('进程组：组长已退出、编号又被别的程序用上时，不向那个组发信号', posix, async (t) => {
   const child = spawn('sleep', ['30'], { detached: true, stdio: 'ignore' });
   t.after(() => child.kill('SIGKILL'));
   await once(child, 'spawn');
@@ -60,7 +62,7 @@ test('进程组：组长已退出、编号又被别的程序用上时，不向�
   assert.ok(await gone(child.pid));
 });
 
-test('MCP：PATH 里没有执行权限的同名文件跳过，反斜杠是普通字符', linux, (t) => {
+test('MCP：PATH 里没有执行权限的同名文件跳过，反斜杠是普通字符', posix, (t) => {
   const root = folder(t);
   for (const name of ['a', 'b']) mkdirSync(join(root, name));
   writeFileSync(join(root, 'a', 'srv'), '');

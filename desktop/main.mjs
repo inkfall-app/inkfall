@@ -9,6 +9,7 @@ import {
 } from 'node:fs';
 import { spawn, execFile } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { loginPath } from './login-path.mjs';
 
 const DEFAULT_PORT = 8093;
 const LAST_FALLBACK_PORT = 8193;
@@ -27,6 +28,7 @@ const TITLE_BAR = {
 };
 const repositoryRoot = path.resolve(desktopDir, '..');
 const WINDOWS = process.platform === 'win32';
+const MAC = process.platform === 'darwin';
 // Linux 的窗口图标只认 png
 const appIconPath = path.join(desktopDir, 'build', WINDOWS ? 'icon.ico' : 'icon.png');
 
@@ -389,6 +391,8 @@ async function startBackend(userData, settingsPath, configuredServerDir, port, f
       delete env.WORKBENCH_DATA_DIR;
     }
   }
+  if (MAC && app.isPackaged) env.PATH = await loginPath(env.PATH);
+  if (quitting) return;
   env.WORKBENCH_PORT = String(port);
   env.WORKBENCH_PORT_SOURCE = fromDesktopFile ? 'desktop.json' : 'desktop-default';
   env.WORKBENCH_WEB_DIR = webDir;
@@ -476,7 +480,9 @@ async function createWindow() {
     backgroundColor: '#1b1b1c',
     autoHideMenuBar: true,
     titleBarStyle: 'hidden',
-    titleBarOverlay: TITLE_BAR.dark,
+    // Mac 的红黄绿按钮在左上角，由系统画，颜色不用管
+    titleBarOverlay: MAC ? { height: TITLE_BAR_HEIGHT } : TITLE_BAR.dark,
+    ...(MAC ? { trafficLightPosition: { x: 13, y: 10 } } : {}),
     // 打包后任务栏用 exe 自带的图标；直接跑源码时用 build/icon.ico
     icon: existsSync(appIconPath) ? appIconPath : undefined,
     show: false,
@@ -628,6 +634,7 @@ if (!hasSingleInstanceLock) {
 
   // 页面换深浅色时，右上角按钮跟着换色；只认主窗口自己发来的
   ipcMain.on('titlebar-theme', (event, theme) => {
+    if (MAC) return; // Mac 上没有这个接口
     if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents) return;
     mainWindow.setTitleBarOverlay(TITLE_BAR[theme] ?? TITLE_BAR.dark);
   });

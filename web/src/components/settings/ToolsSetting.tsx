@@ -349,7 +349,7 @@ export const ToolsSetting = () => {
                 aria-label={t('toolsWorkspace')}
                 className={clsx(page.input, page.mono)}
                 value={draft}
-                placeholder={t('toolsWorkspacePlaceholder', { path: /Windows/.test(navigator.userAgent) ? 'D:\\Projects\\demo' : '/home/me/projects/demo' })}
+                placeholder={t('toolsWorkspacePlaceholder', { path: /Windows/.test(navigator.userAgent) ? 'D:\\Projects\\demo' : /Macintosh/.test(navigator.userAgent) ? '/Users/me/projects/demo' : '/home/me/projects/demo' })}
                 disabled={busy}
                 spellCheck={false}
                 autoComplete="off"

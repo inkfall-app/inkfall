@@ -26,14 +26,19 @@ const R = {
   text: '执行拼出来的命令文本',
   encoded: '执行编码后的命令',
   download: '下载后直接执行',
+  protection: '关闭系统保护或改启动安全设置',
+  settings: '修改系统设置',
+  backup: '删除或关闭系统备份',
+  secret: '读取或修改钥匙串里的密码',
+  script: '用 AppleScript 操作别的程序或系统',
   pip: 'pip 可能装到全局 Python（不在工作区的虚拟环境里）',
   deep: '命令套得太深，看不清要做什么'
 };
 
 const SHELLS = set('sh bash zsh dash ksh ash fish');
-const DISK = set('mke2fs mkntfs mkdosfs wipefs fdisk sfdisk cfdisk gdisk sgdisk parted mkswap blkdiscard');
-const BOOT = set('grub-install grub2-install grub-mkconfig grub2-mkconfig update-grub efibootmgr nvram');
-const ACCOUNT = set('useradd adduser usermod userdel deluser groupadd groupmod groupdel addgroup delgroup passwd chpasswd gpasswd chage visudo vipw vigr dscl');
+const DISK = set('gpt asr pdisk mke2fs mkntfs mkdosfs wipefs fdisk sfdisk cfdisk gdisk sgdisk parted mkswap blkdiscard');
+const BOOT = set('bless grub-install grub2-install grub-mkconfig grub2-mkconfig update-grub efibootmgr nvram');
+const ACCOUNT = set('useradd adduser usermod userdel deluser groupadd groupmod groupdel addgroup delgroup passwd chpasswd gpasswd chage visudo vipw vigr sysadminctl dseditgroup');
 const POWER = set('shutdown reboot poweroff halt telinit');
 const OWNER = set('chown chgrp setfacl chattr setcap');
 const DOWNLOAD = set('curl wget aria2c');
@@ -62,8 +67,11 @@ const SYSTEMCTL_VALUE = set('-t --type -H --host -M --machine -n --lines -o --ou
 const SYSTEMCTL_READ = set('status is-active is-enabled is-failed is-system-running show cat help get-default show-environment');
 const SYSTEMCTL_CONFIG = set('enable disable reenable preset preset-all mask unmask edit link revert set-default isolate set-property add-wants add-requires');
 const SYSTEMCTL_POWER = set('reboot poweroff halt suspend hibernate hybrid-sleep suspend-then-hibernate kexec soft-reboot');
-const LAUNCHCTL = set('load unload bootstrap bootout enable disable submit');
-const PACKAGERS = set('apt apt-get aptitude dnf yum zypper apk snap flatpak brew port');
+const LAUNCHCTL = set('load unload bootstrap bootout enable disable submit remove');
+const LAUNCHCTL_READ = set('list print print-cache print-disabled blame dumpstate examine help hostinfo limit managername managerpid manageruid procinfo resolveport variant version getenv');
+const DISKUTIL_READ = set('list info information activity listfilesystems verifyvolume verifydisk verifypermissions');
+const TMUTIL_CHANGE = /^(?:delete|disable|remove|thin|setdestination|deletelocalsnapshots|restore|associatedisk|inheritbackup|addexclusion)/;
+const PACKAGERS = set('mas apt apt-get aptitude dnf yum zypper apk snap flatpak brew port');
 const PACKAGE_CHANGE = set('install remove purge uninstall upgrade dist-upgrade full-upgrade autoremove erase add del reinstall in rm');
 const NODE_CHANGE = set('i install add update up upgrade uninstall remove rm un');
 const GIT_VALUE = set('-C -c --git-dir --work-tree --namespace --exec-path --super-prefix --config-env');
@@ -93,7 +101,7 @@ const TOP = /^\/(?:applications|bin|boot|dev|etc|home|lib|lib64|library|media|mn
 const HARMLESS = /^\/dev\/(?:null|zero|stdin|stdout|stderr|tty|u?random|fd\/\d+)$/;
 const PROGRAM = /^\/(?:usr\/(?:local\/)?|opt\/homebrew\/)?s?bin\/[^/]+$/;
 const DEVICE = /^\/dev\/(?:sd|hd|vd|xvd|nvme|mmcblk|r?disk|mapper\/|dm-|loop|md|zram|nbd|ram|sr)/;
-const SYSTEM_FILE = /^(?:\/etc\/(?:systemd|cron|anacron|init|rc\.|sudoers|pam\.d|passwd|shadow|group|gshadow|fstab|ld\.so\.preload)|\/(?:run|(?:usr\/)?lib)\/systemd\/|\/var\/spool\/cron|\/Library\/Launch|(?:~|\$HOME)\/(?:\.config\/systemd|Library\/Launch))/;
+const SYSTEM_FILE = /^(?:\/etc\/(?:systemd|cron|anacron|init|rc\.|sudoers|pam\.d|passwd|shadow|group|gshadow|fstab|ld\.so\.preload)|\/(?:run|(?:usr\/)?lib)\/systemd\/|\/var\/spool\/cron|\/Library\/(?:Launch|StartupItems|Preferences\/SystemConfiguration)|\/System\/|(?:~|\$HOME)\/(?:\.config\/systemd|Library\/Launch))/i;
 // 代码里只看写在引号里的路径，/home/ 这样的正则不算
 const CODE_PATH = /["'`]((?:\/|~\/|\$HOME)[^\s"'`|;,)&]*)/g;
 
@@ -329,10 +337,13 @@ class Judge {
       const { options: flags } = split(args);
       if (flags.some((text) => /^-[A-Za-z]*[rR]/.test(text) || /^--r/.test(text))) this.remove(operands, ctx);
     } else if (name === 'find') this.find(args, ctx);
-    else if (name.startsWith('mkfs') || DISK.has(name)) {
+    else if (/^(?:mkfs|newfs)/.test(name) || DISK.has(name)) {
       if (!has('-l', '--list')) this.deny(R.disk);
     } else if (name === 'diskutil') {
-      if (/^(?:erase|partition|reformat|apfs)/i.test(first ?? '')) this.deny(R.disk);
+      const verb = (first ?? '').toLowerCase();
+      const nested = /^(?:apfs|cs|corestorage|ar|appleraid)$/.test(verb);
+      if (/^(?:erase|partition|reformat|secureerase|zerodisk|randomdisk|resize|split|merge|addpartition)/.test(verb)) this.deny(R.disk);
+      else if (nested ? !/^(?:list|info|listusers|listcryptousers|listsnapshots|listvolumegroups)?$/i.test(operands[1]?.text ?? '') : verb && !DISKUTIL_READ.has(verb)) nested ? this.deny(R.disk) : this.ask(R.settings);
     } else if (name === 'dd') {
       for (const word of args) if (word.text.startsWith('of=')) this.path(literal(word.text.slice(3)), true);
       for (const text of texts) if (/^of=/.test(text) && /^\/dev\//.test(text.slice(3)) && !HARMLESS.test(text.slice(3))) this.deny(R.device);
@@ -354,6 +365,32 @@ class Judge {
       else if (sub && !SYSTEMCTL_READ.has(sub) && !sub.startsWith('list-')) this.ask(R.control);
     } else if (name === 'launchctl') {
       if (LAUNCHCTL.has(first)) this.deny(R.service);
+      else if (first === 'reboot') this.deny(R.power);
+      else if (first && !LAUNCHCTL_READ.has(first)) this.ask(R.control);
+    } else if (name === 'dscl') {
+      if (!texts.some((text) => /^-?(?:read|readall|readpl|readpli|list|search|diff)$/i.test(text))) this.deny(R.account);
+    } else if (name === 'csrutil' || name === 'spctl' || name === 'fdesetup') {
+      if (!/^(?:-a|-v|--assess|--status|--verbose|status|authenticated-root|list|isactive|haspersonalrecoverykey|hasinstitutionalrecoverykey|supportsauthrestart|version)?$/.test(texts[0] ?? '')
+        || (texts[0] === 'authenticated-root' && texts[1] !== 'status')) this.deny(R.protection);
+    } else if (name === 'tccutil') this.ask(R.settings);
+    else if (name === 'pmset') {
+      if (texts.some((text) => /^(?:schedule|repeat|relative)$/.test(text))) this.deny(R.schedule);
+      else if (texts.some((text) => /^(?:sleepnow|displaysleepnow)$/.test(text))) this.deny(R.power);
+      else if (texts.length && !has('-g')) this.ask(R.settings);
+    } else if (name === 'systemsetup' || name === 'networksetup' || name === 'scutil') {
+      if (texts.some((text) => /^-{1,2}(?:set|remove|create|add|delete|switch|order|connect|import)/i.test(text)) || (name === 'scutil' && !texts.length)) this.ask(R.settings);
+    } else if (name === 'defaults') {
+      if (operands.some((word) => /^(?:write|delete|delete-all|rename|import)$/.test(word.text))) this.ask(R.settings);
+    } else if (name === 'tmutil') {
+      if (TMUTIL_CHANGE.test((first ?? '').toLowerCase())) this.deny(R.backup);
+    } else if (name === 'security') {
+      if (/^(?:find-.*password|dump-|export|delete-|add-|import|set-|unlock-|authorizationdb|trust-|remove-|create-)/.test(first ?? '')) this.ask(R.secret);
+    } else if (name === 'installer') {
+      if (texts.some((text) => /^-(?:pkg|package|target|tgt)$/.test(text))) this.ask(R.packages);
+    } else if (name === 'softwareupdate') {
+      if (texts.some((text) => /^(?:-[a-z]*[ir][a-z]*|--install|--install-rosetta|--fetch-full-installer|--schedule|--restart)$/.test(text))) this.ask(R.packages);
+    } else if (name === 'osascript') {
+      this.appleScript(args, ctx);
     } else if (name === 'service') {
       if (!has('--status-all') && operands[1]?.text !== 'status') this.ask(R.control);
     } else if (name === 'su') {
@@ -389,6 +426,24 @@ class Judge {
       if (texts.some((text) => /^-e(?:c|nc|ncodedcommand)?$/i.test(text))) this.ask(R.encoded);
       if (!operands.length) this.stdin(ctx, false);
     }
+  }
+
+  /** osascript：脚本里的关机、do shell script 按同样规则判断，其余操作别的程序的先问。 */
+  appleScript(args, { redirects = [] } = {}) {
+    const code = args.filter((word, i) => args[i - 1]?.text === '-e').map((word) => word.text);
+    for (const { op, word, body } of redirects) {
+      if (body) code.push(body);
+      if (op === '<<<' && word) code.push(word.text);
+    }
+    for (const text of code) {
+      if (/\b(?:shut\s*down|restart|log\s*out|sleep)\b/i.test(text) && /\btell\b/i.test(text)) this.deny(R.power);
+      if (/doShellScript|do\s+shell\s+script/i.test(text)) {
+        for (const [, line] of text.matchAll(/(?:do\s+shell\s+script|doShellScript\s*\()\s*["']((?:\\.|[^"'\\])*)["']/gi)) this.shell(line.replace(/\\(.)/g, '$1'));
+        if (/administrator\s+privileges|administratorPrivileges/i.test(text)) this.ask(R.admin);
+      }
+    }
+    // 只弹个通知、算个数不问
+    if (!code.length || code.some((text) => /\btell\b|do\s+shell\s+script|\bApplication\s*\(|\bObjC\b|\brun\s+script\b|\bload\s+script\b/i.test(text))) this.ask(R.script);
   }
 
   find(args, ctx) {
@@ -507,7 +562,8 @@ class Judge {
       const path = posix.normalize(value).replace(/(.)\/+$/, '$1');
       if (HARMLESS.test(path) || this.inside(path)) continue;
       if (writes && DEVICE.test(path)) this.deny(R.device);
-      if (writes && SYSTEM_FILE.test(path)) this.deny(R.systemFile);
+      // macOS 的 /etc、/var 是指向 /private 的链接
+      if (writes && SYSTEM_FILE.test(path.replace(/^\/private(?=\/(?:etc|var)\/)/, ''))) this.deny(R.systemFile);
       if (!writes && PROGRAM.test(path)) continue;
       const root = path === '/' || /^\/[*?[]/.test(path);
       if (root || TOP.test(path) || (process.platform !== 'win32' && existsSync(`/${path.split('/')[1]}`))) this.outside.push(value);

@@ -1,6 +1,6 @@
 // 新版本提醒：问 GitHub 公开仓库的最新正式版，只提醒，不下载、不安装。
 // 请求里只有程序名，没有当前版本、聊天内容或设备信息；关掉开关就一次都不问。
-export const APP_VERSION = '0.4.2'; // 发版时和 web/、desktop/ 的 package.json 一起改，测试会核对
+export const APP_VERSION = '0.4.3-beta.1'; // 发版时和 web/、desktop/ 的 package.json 一起改，测试会核对
 
 const REPO = 'inkfall-app/inkfall';
 const LATEST = `https://api.github.com/repos/${REPO}/releases/latest`;
@@ -14,10 +14,12 @@ const parse = (version) => /^v?(\d{1,6})\.(\d{1,6})\.(\d{1,6})$/.exec(version ??
 
 /** a 比 b 新；认不出的版本号一律算不新。 */
 export function newer(a, b) {
-  const left = parse(a), right = parse(b);
+  // 测试版（0.4.3-beta.1）比同号的正式版旧
+  const beta = /-(?:alpha|beta|rc)\.\d+$/;
+  const left = parse(a), right = parse(b?.replace(beta, ''));
   if (!left || !right) return false;
   const index = left.findIndex((part, i) => part !== right[i]);
-  return index >= 0 && left[index] > right[index];
+  return index < 0 ? beta.test(b) : left[index] > right[index];
 }
 
 export class UpdateChecker {

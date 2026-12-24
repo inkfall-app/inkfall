@@ -134,7 +134,7 @@ export const SessionSearch = ({ children }: { children: ReactNode }) => {
           >
             <IconCloseOutline16 />
           </button>
-        ) : <kbd className={styles.shortcut} aria-hidden="true">Ctrl K</kbd>}
+        ) : <kbd className={styles.shortcut} aria-hidden="true">{/Macintosh/.test(navigator.userAgent) ? '⌘K' : 'Ctrl K'}</kbd>}
       </div>
       {searching ? (
         <>

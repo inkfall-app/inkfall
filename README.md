@@ -78,7 +78,7 @@
 
 | 必须 | 说明 |
 |---|---|
-| Windows 10/11 x64，或 Linux x64（试验中） | Linux 只在 Ubuntu 24.04 上试过；没有隔离运行（WSL2）和本机 OCR，命令要用信任模式；密钥不加密，只靠文件权限 |
+| Windows 10/11 x64，或 Linux x64、macOS（都在试验中） | macOS 只在 GitHub 的苹果机器上自动测过，没有真人试过；Linux 只在 Ubuntu 24.04 上试过；没有隔离运行（WSL2）和本机 OCR，命令要用信任模式；密钥不加密，只靠文件权限 |
 | Node.js ≥ 22.13 | 后端用到内置的 `node:sqlite` |
 | pnpm（`corepack enable`） | 只有构建前端时用 |
 

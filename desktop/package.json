@@ -1,16 +1,17 @@
 {
   "name": "model-workbench-desktop",
-  "version": "0.4.2",
+  "version": "0.4.3-beta.1",
   "private": true,
   "type": "module",
   "main": "main.mjs",
-  "description": "Inkfall 的 Electron 桌面外壳",
+  "description": "本地模型和云端模型共用的聊天工作台",
   "author": "但许秋风知墨雨",
   "homepage": "https://github.com/inkfall-app/inkfall",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
     "dist:linux": "electron-builder --linux",
+    "dist:mac": "electron-builder --mac",
     "pack": "electron-builder --win dir"
   },
   "devDependencies": {
@@ -30,6 +31,7 @@
     },
     "files": [
       "main.mjs",
+      "login-path.mjs",
       "preload.cjs",
       "package.json",
       "build/icon.png"
@@ -61,6 +63,17 @@
       "icon": "build/icon.ico",
       "target": [
         "nsis"
+      ]
+    },
+    "mac": {
+      "icon": "build/icon.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "Inkfall-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "notarize": false,
+      "target": [
+        "dmg"
       ]
     },
     "linux": {

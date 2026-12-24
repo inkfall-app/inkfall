@@ -2,6 +2,14 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
+function exists(pid) {
+  if (process.platform === 'linux') return existsSync(`/proc/${pid}`);
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) { return error.code === 'EPERM'; /* 别的用户的进程 */ }
+}
+
 /** 按父子关系找后代。自己另开会话或进程组的后代只能这样找，而且要趁中间的父进程还活着。 */
 function descendants(pid) {
   const children = new Map();
@@ -24,8 +32,17 @@ function descendants(pid) {
   return found;
 }
 
-/** 环境变量里带着这条标记的进程（Linux）。中间的父进程退出、又自成会话的后代，只能靠它找到。 */
+/**
+ * 环境变量里带着这条标记的进程。中间的父进程退出、又自成会话的后代，只能靠它找到。
+ * macOS 用 ps -E 看环境变量；系统自带的程序（/bin/sleep 之类）系统不给看，会漏掉。
+ */
 function marked(marker) {
+  if (process.platform === 'darwin') {
+    try {
+      const list = execFileSync('ps', ['-A', '-E', '-ww', '-o', 'pid=,command='], { encoding: 'utf8', timeout: 2000, maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] });
+      return list.split('\n').filter((line) => line.split(' ').includes(marker)).map((line) => Number.parseInt(line, 10)).filter((pid) => pid > 1);
+    } catch { return []; }
+  }
   if (process.platform !== 'linux') return [];
   let names;
   try { names = readdirSync('/proc'); } catch { return []; }
@@ -46,7 +63,7 @@ function marked(marker) {
 export function killProcessTree(pid, { group = false, exited = false, marker = null } = {}) {
   if (!Number.isInteger(pid) || pid <= 1) return false;
   // 组长已退出、编号却又有了进程：编号被别的程序重用了，那个组不是我们的
-  const reused = exited && process.platform === 'linux' && existsSync(`/proc/${pid}`);
+  const reused = exited && exists(pid);
   const targets = [...(group && !reused ? [-pid] : []), ...(exited ? [] : [pid, ...descendants(pid)])];
   if (marker) targets.push(...marked(marker).filter((id) => id !== process.pid && !targets.includes(id)));
   let killed = false;
