@@ -45,7 +45,7 @@ jobs:
         run: |
           sudo apt-get update -q
           sudo apt-get install -y -q ./desktop/release/*.deb xvfb
-          dpkg -L model-workbench-desktop 2>/dev/null | grep -E 'service.mjs|apparmor|\.desktop$' || true
+          dpkg -L inkfall | grep -E 'service\.mjs|apparmor|\.desktop$'
 
       - name: Backend starts without a desktop
         run: |

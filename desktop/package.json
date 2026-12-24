@@ -6,6 +6,7 @@
   "main": "main.mjs",
   "description": "Inkfall 的 Electron 桌面外壳",
   "author": "但许秋风知墨雨",
+  "homepage": "https://github.com/inkfall-app/inkfall",
   "scripts": {
     "start": "electron .",
     "dist": "electron-builder --win nsis",
@@ -66,11 +67,15 @@
       "icon": "build/icon.png",
       "category": "Utility",
       "executableName": "inkfall",
+      "artifactName": "Inkfall-${version}-linux-${arch}.${ext}",
       "maintainer": "Inkfall <noreply@users.noreply.github.com>",
       "target": [
         "deb",
         "tar.gz"
       ]
+    },
+    "deb": {
+      "packageName": "inkfall"
     },
     "nsis": {
       "oneClick": false,
