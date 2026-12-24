@@ -522,7 +522,8 @@ test('real child sees only the allowed environment', async (t) => {
   assert.ok(result, 'expected a child result, got ' + sessions.recentToolCalls()[0]?.result);
   const allowed = ['SystemRoot', 'TEMP', 'TMP'].filter((name) => process.env[name] !== undefined)
     .map((name) => name.toUpperCase()).concat('WORKBENCH_PLUGIN_ID', 'WORKBENCH_PLUGIN_DATA').sort();
-  assert.deepEqual(JSON.parse(result.text), allowed);
+  // macOS 会给每个子进程自动加上 __CF_USER_TEXT_ENCODING（文字编码，不含隐私）
+  assert.deepEqual(JSON.parse(result.text).filter((name) => name !== '__CF_USER_TEXT_ENCODING'), allowed);
 });
 
 // Each real request has a shared two-second hook budget. In particular, Windows
