@@ -2,24 +2,25 @@
   <img src="desktop/build/icon.png" width="88" alt="Inkfall">
 </p>
 <h1 align="center">Inkfall</h1>
-<p align="center"><strong>A local-first AI agent for Windows</strong><br>
+<p align="center"><strong>A local-first AI agent for Windows, macOS and Linux</strong><br>
 Bring your own model to read a project, edit files and run commands. Review edits before they land and check the results afterward.</p>
 
 <p align="center">
-  <a href="https://github.com/inkfall-app/inkfall/releases/latest"><img src="https://img.shields.io/github/v/release/inkfall-app/inkfall?label=Windows%20x64&amp;color=996536" alt="Latest release"></a>
+  <a href="https://github.com/inkfall-app/inkfall/releases/latest"><img src="https://img.shields.io/github/v/release/inkfall-app/inkfall?label=release&amp;color=996536" alt="Latest release"></a>
   <a href="https://github.com/inkfall-app/inkfall/actions/workflows/test.yml"><img src="https://github.com/inkfall-app/inkfall/actions/workflows/test.yml/badge.svg?branch=main" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-52675c" alt="MIT"></a>
 </p>
 <p align="center">
-  <strong><a href="https://github.com/inkfall-app/inkfall/releases/latest">Download for Windows</a></strong> &nbsp; · &nbsp;
+  <strong><a href="https://github.com/inkfall-app/inkfall/releases/latest">Download</a></strong> &nbsp; · &nbsp;
   <a href="README.md">简体中文</a> &nbsp; · &nbsp;
   <a href="https://github.com/inkfall-app/inkfall/issues">Report an issue</a>
 </p>
+<p align="center"><sub>Windows 10/11 x64 · macOS (Apple silicon and Intel, experimental) · Linux x64 (experimental)</sub></p>
 
 ## First run
 
 1. Get the installer from [Releases](https://github.com/inkfall-app/inkfall/releases/latest): Windows 10/11 x64, or experimental builds for macOS (Apple silicon and Intel) and Linux x64. The installers are unsigned, so compare the SHA-256 with the release notes (on Windows, run `Get-FileHash .\Inkfall-Setup-*.exe` in PowerShell). macOS blocks the first launch: go to System Settings → Privacy & Security and choose Open Anyway.
-2. Choose a model. Inkfall works with multiple inference engines. You can use the built-in llama.cpp model manager or connect to Ollama, LM Studio, or other local and cloud services through an OpenAI-compatible API. **The built-in model manager** requires [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`, or `llama-server` on macOS and Linux) and a folder of GGUF models. Keep `llama-fit-params.exe` and `llama-bench.exe` from the same release next to it for fit estimates and speed tests. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key. **With Ollama**, raise the context length to 32K or more in its settings first: with less than 24 GB of VRAM it defaults to 4K and silently drops older content that doesn’t fit.
+2. Choose a model. Inkfall works with multiple inference engines. You can use the built-in llama.cpp model manager or connect to Ollama, LM Studio, or other local and cloud services through an OpenAI-compatible API. **The built-in model manager** requires [llama.cpp](https://github.com/ggml-org/llama.cpp/releases) (`llama-server.exe`, or `llama-server` on macOS and Linux) and a folder of GGUF models. Keep `llama-fit-params.exe` and `llama-bench.exe` from the same release next to it for fit estimates and speed tests. **Cloud inference** needs only an OpenAI-compatible endpoint and an API key. **With Ollama**, raise the context length to 32K or more in its settings first: with less than 24 GB of VRAM it defaults to 4K and silently drops older content that doesn’t fit. Inkfall reads the real size from Ollama and LM Studio, compacts before it fills up, and warns you when it is too small.
 3. Open a sample project and ask “How do I run this? Read the README and entry point first. Leave the files unchanged.” Once you’ve checked the answer, ask Inkfall to fill in the missing setup instructions.
 
 ## From reading a project to updating its README
@@ -94,6 +95,23 @@ node server\index.mjs       # open http://127.0.0.1:8093
 The first run walks you through choosing the inference engine (`llama-server.exe`) and the model folder, or connecting a remote API. Everything can be changed later in Settings.
 
 Data (chats, settings, memories, keys) lives in `server\data\` by default and is ignored by Git by default. To keep it elsewhere, set `WORKBENCH_DATA_DIR` before starting. API keys entered in the app and MCP sign-in tokens are encrypted with Windows DPAPI, so you will need to enter them again on another PC or Windows account. Keys in `config.local.json` or in an MCP server's environment variables and headers are still plain text.
+
+**On a Linux server** (experimental, no desktop needed): as a regular user, install it as a service that starts at boot, then reach it from your own computer through an SSH tunnel.
+
+```bash
+# On the server, pick one
+node server/service.mjs install                      # from source, with the frontend already built
+ELECTRON_RUN_AS_NODE=1 /opt/Inkfall/inkfall /opt/Inkfall/resources/server/service.mjs install   # from the deb
+
+# On your own computer: keep this window open, then open http://127.0.0.1:8093
+ssh -N -L 8093:127.0.0.1:8093 user@server
+```
+
+- If 8093 is already taken on your computer (for example, Inkfall is running there too), use `-L 18093:127.0.0.1:8093` and open http://127.0.0.1:18093. Web sign-in for MCP servers would then return to the wrong port, so use the same port on both sides when you need to sign in.
+- `install --port 9000` changes the server port, `status` shows the state, and `uninstall` removes the service but keeps chats and settings. Logs: `journalctl --user -u inkfall`.
+- This address has **no password**. The backend listens only on the server's own 127.0.0.1, so it can't be reached from outside, but other users who can log in to that server can open it and run commands as you. Don't install it on a shared server.
+- If the tunnel drops, the reply in progress stops and what has arrived stays on the page. After reconnecting, click Retry to save it, then Continue.
+- Folders and model paths in Settings are paths on the server, and commands run there too.
 
 **Working on the frontend**: in another terminal run `cd web; node dev-local.mjs` and open http://localhost:8092 (hot reload; requests are forwarded to the backend on 8093).
 
